@@ -1,13 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="theme-color" content="#08080a" />
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="theme-color" content="#06060b"/>
 <title>FORGE</title>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{background:#08080a;overflow-x:hidden;-webkit-tap-highlight-color:transparent}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#06060b;overflow-x:hidden;-webkit-tap-highlight-color:transparent;font-family:'Source Sans 3',sans-serif}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+#root>div>div:nth-child(2){animation:fadeIn 0.3s ease}
+</style>
 </head>
 <body>
 <div id="root"></div>
@@ -23,16 +33,19 @@ const {useState,useEffect,useCallback,useMemo,useRef}=React;
 // ═══════════════════════════════════════════════════════════════
 
 const C = {
-  bg: "#08080a", surface: "#111114", surface2: "#19191e", surface3: "#222228",
-  border: "#2a2a32", text: "#e4e4ea", textMuted: "#8e8e9a", textDim: "#55555f",
-  accent: "#c45c3e", accentBg: "#c45c3e18",
-  green: "#3d9e6a", greenBg: "#3d9e6a15",
-  yellow: "#c4a43e", yellowBg: "#c4a43e15",
-  red: "#c45c5c", redBg: "#c45c5c15",
-  blue: "#4a7ea0", blueBg: "#4a7ea015",
-  purple: "#8a6aae", purpleBg: "#8a6aae15",
+  bg: "#06060b", surface: "#0e0e14", surface2: "#16161e", surface3: "#1e1e28",
+  border: "#252530", border2: "#32323f", text: "#eaeaf0", textMuted: "#9090a0", textDim: "#505068",
+  accent: "#e8622c", accentBg: "#e8622c12", accentGlow: "#e8622c30",
+  green: "#2ecc71", greenBg: "#2ecc7110",
+  yellow: "#f1c40f", yellowBg: "#f1c40f10",
+  red: "#e74c3c", redBg: "#e74c3c10",
+  blue: "#3498db", blueBg: "#3498db10",
+  purple: "#9b59b6", purpleBg: "#9b59b610",
+  gold: "#d4a03c",
 };
-const F = `'JetBrains Mono','SF Mono','Fira Code',monospace`;
+const F = `'DM Mono','SF Mono','Fira Code',monospace`;
+const FH = `'Oswald','Barlow Condensed','Impact',sans-serif`;
+const FB = `'Source Sans 3','Helvetica Neue','Arial',sans-serif`;
 
 const e1RM = (w, r) => { if (!w || !r || r < 1) return 0; if (r === 1) return w; return Math.round(w * (1 + r / 30)); };
 const suggestLoad = (pw, pr, prpe, trpe, tr) => {
@@ -730,6 +743,8 @@ function Forge() {
   const [logs, setLogs] = useState({});
   const [fatigue, setFatigue] = useState({});
   const [swaps, setSwaps] = useState({});
+  const [block, setBlock] = useState(1);
+  const [blockHistory, setBlockHistory] = useState([]);
   const [showCues, setShowCues] = useState(null);
   const [showSwap, setShowSwap] = useState(null);
   const [timer, setTimer] = useState(null);
@@ -758,6 +773,8 @@ function Forge() {
         if (d.rampWeight) setRampWeight(d.rampWeight);
         if (d.squatMax) setSquatMax(d.squatMax);
         if (d.testLog) setTestLog(d.testLog);
+        if (d.block) setBlock(d.block);
+        if (d.blockHistory) setBlockHistory(d.blockHistory);
         setImportMsg({ type: "ok", text: `Auto-loaded ${Object.keys(d.logs||{}).length} sets` });
         setTimeout(() => setImportMsg(null), 3000);
       }
@@ -770,15 +787,15 @@ function Forge() {
     if (!loaded) return;
     try {
       localStorage.setItem("forge-data", JSON.stringify({
-        logs, fatigue, swaps, week, rampWeight, squatMax, testLog,
+        logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory,
         savedAt: new Date().toISOString(), version: "forge-2.0"
       }));
     } catch (err) { console.error("Save failed:", err); }
-  }, [logs, fatigue, swaps, week, rampWeight, squatMax, testLog, loaded]);
+  }, [logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, loaded]);
 
   // ── MANUAL EXPORT (backup) ──
   const exportData = () => {
-    const data = JSON.stringify({ logs, fatigue, swaps, week, rampWeight, squatMax, testLog, exportedAt: new Date().toISOString(), version: "forge-2.0" }, null, 2);
+    const data = JSON.stringify({ logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, exportedAt: new Date().toISOString(), version: "forge-2.0" }, null, 2);
     try {
       const blob = new Blob([data], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -799,6 +816,35 @@ function Forge() {
   }, [timer, timerOn]);
 
   const fmt = s => `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
+
+  // ── START NEW BLOCK ──
+  const startNewBlock = () => {
+    if (!confirm(`Start Block ${block + 1}? Your current data (Block ${block}) will be archived and you'll start fresh at Week 1.`)) return;
+    const totalSets = Object.keys(logs).length;
+    const bestE1RMs = {};
+    Object.entries(logs).forEach(([k, v]) => {
+      if (!v.weight || !v.reps) return;
+      const p = k.match(/^(\d+)-(\d+)-(.+)-(\d+)$/);
+      if (!p) return;
+      const day = DAYS[parseInt(p[2])];
+      const ex = day?.exercises.find(e => e.id === p[3]);
+      if (!ex?.track) return;
+      const val = e1RM(parseFloat(v.weight), parseInt(v.reps));
+      if (!bestE1RMs[ex.name] || val > bestE1RMs[ex.name]) bestE1RMs[ex.name] = val;
+    });
+    const archive = {
+      block, totalSets, bestE1RMs, testLog: { ...testLog },
+      startDate: blockHistory.length > 0 ? blockHistory[blockHistory.length - 1]?.endDate : null,
+      endDate: new Date().toISOString(),
+    };
+    setBlockHistory(prev => [...prev, archive]);
+    setLogs({});
+    setFatigue({});
+    setWeek(1);
+    setBlock(prev => prev + 1);
+    setImportMsg({ type: "ok", text: `Block ${block} archived. Starting Block ${block + 1}.` });
+    setTimeout(() => setImportMsg(null), 4000);
+  };
 
   const importData = (e) => {
     const file = e.target.files?.[0];
@@ -1027,6 +1073,39 @@ function Forge() {
           <span><span style={{color:C.yellow}}>■</span> MRV</span>
         </div>
       </div>
+
+      {/* ── BLOCK MANAGEMENT ── */}
+      <div style={{...lbl,marginTop:18}}>Training Block</div>
+      <div style={card()}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+          <div>
+            <div style={{fontSize:18,fontWeight:700,fontFamily:FH,letterSpacing:2,color:C.gold}}>BLOCK {block}</div>
+            <div style={{fontSize:10,color:C.textMuted,marginTop:2}}>{dataCount} sets logged this block</div>
+          </div>
+          <button style={{...bt("primary",C.gold),padding:"10px 16px"}} onClick={startNewBlock}>NEW BLOCK →</button>
+        </div>
+        <div style={{fontSize:10,color:C.textDim,lineHeight:1.7}}>When you finish all 4 weeks, start a new block. Your current data archives and you begin Week 1 fresh with progression targets based on this block.</div>
+      </div>
+
+      {/* Block History */}
+      {blockHistory.length > 0 && <>
+        <div style={lbl}>Past Blocks</div>
+        {blockHistory.map((bh, i) => (
+          <div key={i} style={card({borderLeft:`3px solid ${C.gold}30`})}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+              <div style={{fontSize:12,fontWeight:700,fontFamily:FH,letterSpacing:2}}>BLOCK {bh.block}</div>
+              <div style={{fontSize:9,color:C.textDim}}>{bh.totalSets} sets</div>
+            </div>
+            {Object.entries(bh.bestE1RMs || {}).map(([ex, val]) => (
+              <div key={ex} style={{display:"flex",justifyContent:"space-between",padding:"3px 0",fontSize:10}}>
+                <span style={{color:C.textMuted}}>{ex}</span>
+                <span style={{color:C.text,fontWeight:700}}>{val} lbs</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </>}
+
     </div>;
   };
 
@@ -1404,8 +1483,11 @@ function Forge() {
   // ══════ RENDER ══════
   return <div style={{fontFamily:F,background:C.bg,color:C.text,minHeight:"100vh",maxWidth:500,margin:"0 auto",position:"relative",fontSize:13,lineHeight:1.5,paddingBottom:70}}>
     <div style={{padding:"20px 16px 14px",borderBottom:`1px solid ${C.border}`}}>
-      <div style={{fontSize:14,letterSpacing:8,color:C.accent,fontWeight:700}}>FORGE</div>
-      <div style={{fontSize:9,letterSpacing:3,color:C.textDim,marginTop:2}}>POWER-ATHLETE TRAINING SYSTEM</div>
+      <div style={{fontSize:28,letterSpacing:10,color:C.accent,fontWeight:700,fontFamily:FH,textTransform:"uppercase"}}>FORGE</div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:4}}>
+        <div style={{fontSize:10,letterSpacing:3,color:C.textDim,fontFamily:F}}>POWER-ATHLETE SYSTEM</div>
+        <div style={{fontSize:10,letterSpacing:2,color:C.gold,fontFamily:F,fontWeight:700}}>BLOCK {block}</div>
+      </div>
     </div>
 
     {view==="home"&&renderHome()}
@@ -1435,7 +1517,7 @@ function Forge() {
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  React.createElement(React.StrictMode, null, React.createElement(Forge))
+  React.createElement(React.StrictMode,null,React.createElement(Forge))
 );
 </script>
 </body>
