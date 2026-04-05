@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#08080a" />
+<title>FORGE</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{background:#08080a;overflow-x:hidden;-webkit-tap-highlight-color:transparent}</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useMemo,useRef}=React;
+
+// ═══════════════════════════════════════════════════════════════
+// FORGE — POWER-ATHLETE TRAINING SYSTEM
+// No persistent storage dependency. Export/Import JSON.
+// ═══════════════════════════════════════════════════════════════
+
+const C = {
+  bg: "#08080a", surface: "#111114", surface2: "#19191e", surface3: "#222228",
+  border: "#2a2a32", text: "#e4e4ea", textMuted: "#8e8e9a", textDim: "#55555f",
+  accent: "#c45c3e", accentBg: "#c45c3e18",
+  green: "#3d9e6a", greenBg: "#3d9e6a15",
+  yellow: "#c4a43e", yellowBg: "#c4a43e15",
+  red: "#c45c5c", redBg: "#c45c5c15",
+  blue: "#4a7ea0", blueBg: "#4a7ea015",
+  purple: "#8a6aae", purpleBg: "#8a6aae15",
+};
+const F = `'JetBrains Mono','SF Mono','Fira Code',monospace`;
+
+const e1RM = (w, r) => { if (!w || !r || r < 1) return 0; if (r === 1) return w; return Math.round(w * (1 + r / 30)); };
+const suggestLoad = (pw, pr, prpe, trpe, tr) => {
+  if (!pw || !pr || !prpe) return null;
+  const adj = 1 + ((prpe - trpe) * 0.03) + ((tr - pr) * -0.025);
+  return Math.max(Math.round(pw * adj / 5) * 5, 0);
+};
+
+const LANDMARKS = {
+  chest:{mev:8,mav:14,mrv:20},back:{mev:8,mav:16,mrv:22},shoulders:{mev:6,mav:14,mrv:20},
+  quads:{mev:6,mav:14,mrv:20},hamstrings:{mev:4,mav:10,mrv:16},glutes:{mev:4,mav:10,mrv:16},
+  biceps:{mev:4,mav:10,mrv:16},triceps:{mev:4,mav:10,mrv:16},calves:{mev:6,mav:12,mrv:18},
+  core:{mev:4,mav:8,mrv:14},traps:{mev:2,mav:8,mrv:14},grip:{mev:2,mav:6,mrv:10},
+};
+
+const SWAPS = {
+// ═══ UPPER POWER ═══
+bp:[
+{id:"bp",name:"Barbell Bench Press",cues:["Retract & depress scaps","Drive feet — leg drive initiates","Diagonal bar path mid-chest to shoulders","2-3s eccentric, explosive concentric","Full lockout, maintain arch"]},
+{id:"fbp",name:"Floor Press",cues:["Floor limits ROM naturally","Elbows touch, 1s pause, press","No leg drive — pure pressing strength","Tricep lockout builder","Great if bench irritates shoulders"]},
+{id:"cgbp",name:"Close-Grip Bench",cues:["Hands 14-16in apart","Elbows tuck ~30°","Bar to lower sternum, full lockout","Tricep & anterior delt emphasis","Same arch and leg drive"]},
+{id:"dbfb",name:"DB Flat Bench Press",cues:["Greater ROM than barbell","Deep stretch at bottom, touch at top","Independent arms fix imbalances","More stabilizer recruitment","Neutral or pronated grip"]},
+{id:"lbp",name:"Larsen Press",cues:["Legs straight, feet off floor","Eliminates all leg drive","Extreme upper body stability","Raw pressing strength builder","Start 15-20% lighter"]},
+{id:"sbbp",name:"Swiss Bar Bench Press",cues:["Neutral grip — shoulder friendly","Reduces external rotation demand","Strong tricep recruitment","Mimics blocking/pushing angle","Same setup as barbell otherwise"]},
+{id:"pnpr",name:"Pin Press",cues:["Bar starts from pins at sticking point","Dead stop each rep — pure concentric","Set pins 2-3in off chest or mid-range","Eliminates stretch reflex","Breaks through plateaus"]},
+],
+wpu:[
+{id:"wpu",name:"Weighted Pull-Ups",cues:["Dead hang — full scap protraction","Scap depression, elbows to hips","Chin clears bar, chest up","3s eccentric minimum","Belt for load"]},
+{id:"wcu",name:"Weighted Chin-Ups",cues:["Supinated grip — palms face you","Same dead hang start","More bicep recruitment","Handle 5-10% more load","Control descent — no kipping"]},
+{id:"pd",name:"Lat Pulldown (Heavy)",cues:["Lean 15-20° back, locked","Pull to upper chest, elbows down","Squeeze lats 2s","No stack slam","Use when pull-ups fatigue elbows"]},
+{id:"ngu",name:"Neutral-Grip Pull-Ups",cues:["Palms face each other","Easiest on shoulders","Brachialis + lat activation","Closest to athletic pulling","Progress same as pronated"]},
+{id:"mur",name:"Muscle-Ups (Strict)",cues:["Deep pull past sternum, transition over","Aggressive hip drive to initiate","Elbows rotate smoothly","Full lockout in dip position","Need 10+ strict pull-ups first"]},
+{id:"arpu",name:"Archer Pull-Ups",cues:["Wide grip, pull to one side","Working arm does most of the work","Slight assist from other arm","Progression toward one-arm pull-up","Builds unilateral lat strength"]},
+{id:"tpu",name:"Towel Pull-Ups",cues:["Towel draped over bar","Massive grip demand","Same pull mechanics","Builds forearm strength for athletics","Alternate with bar grip to manage fatigue"]},
+],
+mbcp:[
+{id:"mbcp",name:"Med Ball Chest Pass",cues:["Athletic stance, ball at chest","Violent hip-core-arm extension","Release at full extension","Max velocity, 10-20lb ball","Full reset between reps"]},
+{id:"mbslam",name:"Med Ball Slam",cues:["Ball overhead, extend fully","Slam violently — hips drive down","Chase ball on bounce","Triple extension then flexion","Whole-body power"]},
+{id:"plpu",name:"Plyo Push-Ups",cues:["Explosive push-off from bottom","Hands leave ground at top","Land soft, absorb into next rep","3-5 reps — quality only","CNS primer, not a fatiguing set"]},
+{id:"mbrot",name:"Med Ball Rotational Throw",cues:["Side-on to wall, ball at hip","Rotate explosively, release","Hips drive, arms follow","Trains transverse plane power","Essential for rotational athletes"]},
+{id:"btp",name:"Band-Resisted Bench Throws",cues:["Light bar + bands on Smith","Press explosively, release at top","Catch and absorb eccentrically","Accommodating resistance builds speed","3-5 reps, max intent"]},
+{id:"mbohth",name:"Med Ball Overhead Throw",cues:["Ball behind head, scoop and throw","Hip extension drives the throw","Release at full arm extension","Posterior chain power builder","Similar pattern to soccer throw-in"]},
+],
+dbohp:[
+{id:"dbohp",name:"DB Overhead Press",cues:["Start at shoulders, neutral grip","Brace core — no lean back","Press in arc, lock out over ears","Control negative","Standing for athletic transfer"]},
+{id:"bbohp",name:"Barbell Strict Press",cues:["Clean grip, bar at collarbone","Slight lean to clear chin, then straight","Lock out over mid-foot","Squeeze glutes hard","Heaviest overhead option"]},
+{id:"pjp",name:"Push Press",cues:["Quarter dip, EXPLOSIVE hip drive","Legs launch bar off shoulders","Lock out overhead","Power transfer: legs to upper body","Handle 10-20% more than strict","Best overhead power exercise"]},
+{id:"lm",name:"Landmine Press",cues:["Bar anchored, hold end","Press at ~60° angle","Shoulder friendly — natural arc","Diagonal pressing for athletes","Single arm adds anti-rotation"]},
+{id:"zsohp",name:"Z-Press",cues:["Seated on floor, legs extended","Zero lower body help","Extreme core demand","Exposes mobility limitations","Position IS the challenge"]},
+{id:"jkpr",name:"Push Jerk",cues:["Dip-drive then RE-DIP under bar","Catch in partial overhead squat","Most weight overhead possible","High skill — Olympic transfer","Explosive timing + strength"]},
+{id:"svpr",name:"Viking Press (Machine)",cues:["Landmine-style machine press","Neutral grip, standing","Guided path reduces stabilizer demand","Can load heavy safely","Mimics push press without technique demand"]},
+],
+br:[
+{id:"br",name:"Barbell Row",cues:["Hip hinge ~45°, flat back","Pull to lower sternum, elbows tight","Squeeze scaps 1s at top","No bouncing","Torso stays fixed"]},
+{id:"pdr",name:"Pendlay Row",cues:["Torso parallel — dead stop each rep","Explosive pull floor to sternum","Full reset each rep","Builds explosive back strength","Stricter than standard row"]},
+{id:"kr",name:"Kroc Row (Heavy DB)",cues:["One arm, one knee on bench","Heavy DB — controlled english OK","Pull to hip, not chest","Builds grip, lats, mental toughness","Great for upper back mass"]},
+{id:"sr",name:"Seal Row",cues:["Face down on elevated bench","Dead hang to chest","Zero momentum — pure back","Spares lower back completely","Best strict row variation"]},
+{id:"tcr",name:"T-Bar Row",cues:["Close or wide grip handle","Hinge at hips","Pull to lower chest","Heavy, low back friendly","Neutral spine easier to maintain"]},
+{id:"hpr",name:"Helms Row",cues:["Incline bench 30-45°, chest supported","DBs hang, pull to hip line","Zero cheating possible","Eric Helms popularized this","DB freedom + strict form"]},
+{id:"mdr",name:"Meadows Row",cues:["Landmine, staggered stance","Elbow high and wide","Extreme lat stretch at bottom","Single arm — intense","John Meadows signature — builds thickness"]},
+],
+dips:[
+{id:"dips",name:"Weighted Dips",cues:["Forward lean = chest; upright = triceps","Lower until upper arm parallel","Drive through palms, lockout","Sub CGBP if shoulder pain","Belt or DB for load"]},
+{id:"ddips",name:"Ring Dips",cues:["Rings add instability","Turn rings out (RTO) at top","No kipping","Massive stabilizer recruitment","Harder than bar at same BW"]},
+{id:"ddbp",name:"Decline DB Press",cues:["15-30° decline bench","DBs to lower chest line","Press in arc, touch at top","Lower chest emphasis","Good sub if dips bother shoulders"]},
+{id:"jmpress",name:"JM Press",cues:["CGBP/skull crusher hybrid","Bar to chin/throat area","Elbows forward then press back","Tricep lockout specialist","60-70% of bench max"]},
+{id:"hspu",name:"Handstand Push-Up (Wall)",cues:["Kick up to wall, hands shoulder-width","Lower head to floor, press up","Extreme shoulder + tricep demand","Novel pressing angle","Scale with deficit or partial ROM"]},
+{id:"wbdip",name:"Weighted Bench Dip",cues:["Hands on bench behind, feet elevated","Plate on lap","Dip until upper arm parallel","Less shoulder stress than parallel bar","Good for high reps with load"]},
+],
+fc:[
+{id:"fc",name:"Face Pulls",cues:["High cable, pull to eye level","External rotate — thumbs back","Squeeze rear delts 1-2s","Light weight, high quality","Never ego lift"]},
+{id:"bpa",name:"Band Pull-Aparts",cues:["Light band, arms extended","Pull to full abduction","20-30 reps per set","Daily shoulder health tool","Cheapest best prehab"]},
+{id:"prk",name:"Prone Y-T-W Raises",cues:["Face down on incline","Arms in Y, T, W patterns","2.5-5 lb — it's enough","Rotator cuff + lower trap","10 each position"]},
+{id:"cber",name:"Cable External Rotation",cues:["Elbow 90°, pinned to side","Rotate forearm outward","2s each direction","Infraspinatus isolation","Stay light — injury prevention"]},
+{id:"pwf",name:"Powell Raise",cues:["Side-lying on incline bench","Light DB, arc from hip to overhead","Rear delt + rotator cuff","Poliquin popularized this","5-10 lb max"]},
+{id:"cubr",name:"Cuban Rotation",cues:["Light DBs, scarecrow position","Rotate forearms from down to up","Upright row into external rotation","Full rotator cuff complex","Never exceed 15 lb"]},
+],
+// ═══ LOWER POWER ═══
+bs:[
+{id:"bs",name:"Back Squat",cues:["Low/high bar — consistent","Big breath, expand obliques","Break hips & knees together","Knees track toes","Push floor away, lead with chest"]},
+{id:"ssb",name:"Safety Bar Squat",cues:["Resist forward pull on handles","More upright torso","Huge upper back + core demand","Great if low bar irritates shoulders","10-15% less than back squat"]},
+{id:"bxs",name:"Box Squat",cues:["Sit back to box, control","1s pause, explode up","Shin vertical or past vertical","Builds rate of force development","Great for knees"]},
+{id:"bfs",name:"Belt Squat",cues:["Load through hips — zero spinal compression","High frequency squatting possible","Same quad stimulus","Use when back is fatigued","Machine or landmine setup"]},
+{id:"pss",name:"Pause Squat",cues:["2-3s pause at bottom","Eliminates stretch reflex","Builds hole strength","75-85% of normal squat","Teaches staying tight"]},
+{id:"acs",name:"Anderson Squat (Pin Squat)",cues:["Bar starts from pins at bottom","Concentric-only — dead start","Builds starting strength","Set pins at parallel depth","Raw leg power"]},
+{id:"tbs",name:"Tempo Squat (4-0-1-0)",cues:["4 sec descent, no pause, 1 sec up","Lighter: 65-75% of max","Builds eccentric strength","Excellent for movement quality","Proprioception builder"]},
+],
+tcd:[
+{id:"tcd",name:"Trap Bar Deadlift",cues:["High handles for athletic transfer","Hips between squat & conventional","Grip center, squeeze before pull","Push floor away","Lock out with glutes"]},
+{id:"cdl",name:"Conventional Deadlift",cues:["Hip-width, arms outside knees","Hips back, flat back, chest up","Bar against shins","Hips + shoulders rise together","Lock out: glutes forward"]},
+{id:"sdl",name:"Sumo Deadlift",cues:["Wide stance, toes 30-45°","Grip inside knees","Push knees out hard","More upright — less back stress","Requires hip mobility"]},
+{id:"dft",name:"Deficit Deadlift",cues:["Stand on 1-2in platform","More ROM at bottom","Builds strength off floor","10-15% less than normal","Either stance works"]},
+{id:"bldl",name:"Block/Rack Pull",cues:["Bar at knee or above","Overloads lockout","Top-end strength + grip","Less low back stress","Good for confidence"]},
+{id:"cldl",name:"Clean-Grip Deadlift",cues:["Narrower stance, upright torso","Mimics first pull of clean","Higher quad demand","Positional strength for athletes","Use straps if grip limits"]},
+{id:"pdl",name:"Paused Deadlift (Knee)",cues:["Pull to knee, 2s pause, finish","Builds positional strength","Forces proper back angle","65-80% of max","Fixes technical breakdowns"]},
+],
+bj:[
+{id:"bj",name:"Box Jumps (Step Down)",cues:["Quick dip, violent arm swing","Triple extension","Land soft, full contact","STEP DOWN — never jump down","Quality over height"]},
+{id:"brd",name:"Broad Jumps",cues:["Horizontal power","Counter-movement, explode forward","Stick landing 2s","Full reset between reps","True lower body power test"]},
+{id:"dj",name:"Depth Jumps",cues:["Step off 12-18in box, rebound immediately","Minimal ground contact","Builds elastic/SSC power","Need 30+ inch box jump first","2-4 reps, full recovery"]},
+{id:"kjp",name:"Kneeling Jumps",cues:["Start kneeling, hip extension to feet","Pure hip power","Land in athletic stance","Rate of force development","BW or weighted vest"]},
+{id:"tjs",name:"Trap Bar Jumps",cues:["Light load (30-40% 1RM)","Squat down, jump explosively","Land soft, reset fully","Loaded power, low technique demand","3-5 reps, max intent"]},
+{id:"hj",name:"Hurdle Hops",cues:["3-5 hurdles 3ft apart","Continuous rebounds","Minimal ground contact","Reactive ankle/knee stiffness","Elastic power for sprinting"]},
+{id:"slbj",name:"Single-Leg Bounds",cues:["Powerful single-leg takeoff","Drive knee high, cover distance","Alternate or same-leg series","Unilateral explosive power","Sport-specific for cutting"]},
+],
+bss:[
+{id:"bss",name:"Bulgarian Split Squat",cues:["Rear foot bench, laces down","Front shin vertical","Upright or slight lean","Drive front heel/midfoot","DBs at sides or goblet"]},
+{id:"rsl",name:"Reverse Lunge",cues:["Step back — easier on knees","Front shin vertical","Drive through front heel","Upright, core braced","Less balance demand"]},
+{id:"stup",name:"Step-Up (Loaded)",cues:["16-20in box, full foot on top","TOP leg only — zero back push","3s descent","Aligns with prehab","Progress load slowly"]},
+{id:"ffl",name:"Front Foot Elevated Lunge",cues:["Front foot on 2-4in riser","Greater ROM at bottom","More quad stretch + loading","Lighter — ROM is harder","Brutal for quads"]},
+{id:"sksp",name:"Skater Squat",cues:["Single-leg, free leg trails back","Rear knee touches pad","No support — pure strength","BW or light DBs","Single-leg power for athletics"]},
+{id:"csl",name:"Curtsy Lunge",cues:["Step back and across behind stance","Glute med + adductors","Builds lateral stability","Lighter — balance is the challenge","Multi-planar strength"]},
+{id:"plsl",name:"Pistol Squat (Assisted)",cues:["Single-leg full depth","Hold rack or TRX for balance","Extreme unilateral demand","Requires ankle + hip mobility","Progress to freestanding"]},
+],
+nrd:[
+{id:"nrd",name:"Nordic Hamstring Curl",cues:["Anchor feet securely","Lower as slowly as possible","Hands catch, assist up","Eccentric IS the exercise","Band assist if needed"]},
+{id:"ghd",name:"GHD Raise",cues:["Pad at mid-thigh, feet locked","Lower with control","Hamstrings + glutes drive up","Full ROM","Reduce ROM if back fatigues"]},
+{id:"slc",name:"Slider Leg Curl",cues:["Supine, heels on sliders","Bridge up, curl heels to glutes","Slow eccentric extension","BW eccentric ham work","Progress to single-leg"]},
+{id:"rhc",name:"Razor Curl",cues:["Kneeling, feet anchored","Lean forward — straight body","Control descent","Less demand than Nordic","Good progression step"]},
+{id:"rfe",name:"Reverse Hyper",cues:["Chest on pad, legs hang back","Swing legs up with glutes/hams","Decompresses spine under load","Westside staple — Louie Simmons","Posterior chain endurance"]},
+{id:"kbgm",name:"Heavy KB Swing",cues:["Hip hinge explosive","Bell to chest height","Snap hips violently","Posterior chain power endurance","15-25 reps — bridges strength and conditioning"]},
+],
+sc:[
+{id:"sc",name:"Standing Calf Raise",cues:["Full stretch — 2s pause at bottom","Drive through big toe","3s eccentric, explosive up","Straight knee = gastroc","3-4x/wk if lagging"]},
+{id:"dlcr",name:"Donkey Calf Raise",cues:["Bent at hips","Deeper stretch than standing","Full ROM — no bounce","12-20 reps","Old-school effective"]},
+{id:"slcr",name:"Single-Leg Calf Raise",cues:["One leg on step, hold DB","Fixes asymmetries","Slow — no momentum","15-20 reps per leg","Exposes weak side"]},
+{id:"tjr",name:"Tibialis Raise",cues:["Wall lean, heels on ground","Raise toes toward shins","Anterior tibialis — prevention","Balances calf-dominant leg","ATG/Kneesovertoesguy backed"]},
+{id:"sscr",name:"Seated Calf Raise",cues:["Bent knee = soleus emphasis","2s pause at stretch","Complements standing","12-15 reps","Deeper muscle"]},
+{id:"lpcr",name:"Leg Press Calf Raise",cues:["Balls of feet on platform","Full extension and stretch","Heavy loading possible","15-20 reps","Good when no machine"]},
+],
+fw:[
+{id:"fw",name:"Farmer's Walk",cues:["Heavy DBs — BW total minimum","Shoulders packed","Short quick steps","Brace hard","Eyes up, chest tall"]},
+{id:"sw",name:"Suitcase Carry",cues:["Single DB/KB one hand","Don't lean — anti-lateral flexion","Obliques fire hard","Switch halfway","Asymmetric core stability"]},
+{id:"rw",name:"Rack Walk (KB)",cues:["KBs at shoulders","Walk upright","Anterior core + shoulder stability","Heavier than overhead","Conditioning with load"]},
+{id:"ohw",name:"Overhead Carry",cues:["DB/KB locked overhead","Walk slowly, controlled","Shoulder stability under load","Start light","Exposes weaknesses fast"]},
+{id:"yw",name:"Yoke Walk",cues:["Bar across upper back","1.5-2x BW","20-40 yards","Massive stability demand","Best carry for power athletes"]},
+{id:"zw",name:"Zercher Carry",cues:["Bar in elbow crease","Extreme anterior core","Mimics grappling position","20-30 yards","Functional strength"]},
+{id:"hw",name:"Hex Bar Carry",cues:["Trap bar loaded, walk","Handles ease grip","Can go 300+ lbs","Same cues as farmer's","Max load option"]},
+],
+// ═══ UPPER HYPERTROPHY ═══
+ibp:[
+{id:"ibp",name:"Incline DB Press",cues:["30-45°","DBs at armpit, slight arc","Stretch at bottom, touch at top","Chest squeeze focus","2s down, 1s up"]},
+{id:"ibb",name:"Incline Barbell Press",cues:["30-45° angle","Lower to upper chest","Slightly narrower than flat","Heavier than DBs","Press toward rack"]},
+{id:"smip",name:"Smith Incline Press",cues:["Fixed path — isolation","Bar to upper chest","No lockout — constant tension","Higher reps work well","Use when stabilizers limit"]},
+{id:"lcf",name:"Low Cable Fly (Incline)",cues:["Cables from low position","Arc hands at upper chest","Constant tension","Pure chest — no tricep","2s squeeze at top"]},
+{id:"dbff",name:"DB Flat Fly",cues:["Flat bench, slight elbow bend locked","Open wide — deep stretch","Arc together over chest","Isolates without tricep","Stretch IS the stimulus"]},
+{id:"dfp",name:"Deficit Push-Up (Weighted)",cues:["Hands on blocks for deeper ROM","Plate on back","Greater pec stretch","BW + load hybrid","Good when equipment limited"]},
+{id:"svip",name:"Svend Press",cues:["Squeeze plates together at chest","Press out maintaining squeeze","Constant contraction","Light — 10-25 lb","Finisher or activation"]},
+],
+csr:[
+{id:"csr",name:"Cable Seated Row",cues:["Upright — minimal lean","Pull to lower sternum","2s squeeze","Slow eccentric","Vary handle each meso"]},
+{id:"bbrhyp",name:"Barbell Row",cues:["Hip hinge ~45°","Pull to sternum","10-12 reps — control it","Builds thickness cables can't match","Squeeze scaps at top"]},
+{id:"dbr",name:"Chest-Supported DB Row",cues:["Incline bench, face down","DBs hang, row to hip","Zero momentum","Spares lower back","Pure back work"]},
+{id:"mgr",name:"Meadows Row",cues:["Landmine, staggered stance","Elbow high and wide","Extreme lat stretch","Single arm, intense","Builds thickness"]},
+{id:"mcr",name:"Machine Low Row",cues:["Chest against pad","Pull to lower ribs","Squeeze scaps 2s","Controlled eccentric","Good when fatigued"]},
+{id:"irw",name:"Inverted Row",cues:["Bar at hip height, body straight","Chest to bar","Squeeze at top","Feet elevated for difficulty","Underrated back builder"]},
+{id:"hpr",name:"Helms Row",cues:["Incline 30-45°, chest supported","DBs to hip line","Zero cheating","Eric Helms signature","Strict with DB freedom"]},
+],
+aohp:[
+{id:"aohp",name:"Arnold Press",cues:["Start palms facing you","Rotate as you press","All three delt heads","Don't go too heavy","Rotation IS the point"]},
+{id:"dbsp",name:"DB Shoulder Press (Seated)",cues:["Seated, back supported","Full ROM to lockout","Neutral or pronated","More stable — heavier load","Ears to lockout"]},
+{id:"lrl",name:"Landmine Lateral Press",cues:["Bar anchored, hold end","Arc to shoulder height","Unique resistance curve","Shoulder friendly","Light and controlled"]},
+{id:"cblp",name:"Cable Lateral Press",cues:["Low cable at shoulder","Press up and out 45°","Constant tension","Medial delt emphasis","Smooth reps"]},
+{id:"brpr",name:"Bradford Press",cues:["Press front to back, alternate","Bar clears head 1-2in","Constant tension — no lockout","Lighter weight","Jim Bradford — old-school"]},
+{id:"sca",name:"Scaption Raise",cues:["Arms at 30° from frontal plane","Raise to shoulder height","Most natural shoulder path","Reinold's research on safe overhead","10-15 lb, 12-15 reps"]},
+],
+wpd:[
+{id:"wpd",name:"Wide-Grip Pulldown",cues:["1.5x shoulder width","Pull to upper chest","Squeeze lats 1-2s","No slam","Stretch at top"]},
+{id:"ngpd",name:"Neutral-Grip Pulldown",cues:["Parallel handle","Pull to mid-chest","Strongest position — heavier","Less shoulder stress","Back thickness"]},
+{id:"stpd",name:"Straight-Arm Pulldown",cues:["Arms straight, lean forward","Pull to thighs","Pure lat isolation","Squeeze at bottom","Primer or finisher"]},
+{id:"plvr",name:"DB Pullover",cues:["Across bench, hips low","DB overhead — deep stretch","Pull back with lats","Ribcage expansion","Old-school mass builder"]},
+{id:"spd",name:"Single-Arm Pulldown",cues:["One arm, underhand/neutral","Elbow to hip pocket","No dominant side takeover","Full ROM","Feel over load"]},
+{id:"kpd",name:"Kneeling Pulldown",cues:["Kneel facing cable","Pull to upper chest","No leg drive possible","Strict isolation","Good variety"]},
+],
+dc:[
+{id:"dc",name:"DB Lateral Raise",cues:["Slight elbow bend","Shoulder height — not above","Lead with elbows","Control negative","Light, strict"]},
+{id:"clr",name:"Cable Lateral Raise",cues:["Low pulley","Constant tension","Shoulder height","Better curve than DBs","Single arm"]},
+{id:"mlr",name:"Machine Lateral Raise",cues:["Pads at elbow/wrist","Raise to parallel","Push harder — machine stabilizes","Drop sets","No cheating"]},
+{id:"lur",name:"Lu Raises",cues:["Front raise to 45°, then lateral to T","Front + lateral in one arc","Both delt heads","10-15 lbs","Lu Xiaojun signature"]},
+{id:"lnr",name:"Leaning Cable Lateral",cues:["Hold pole, lean away","Low cable in other hand","Greater ROM — deeper stretch","Hardest at bottom","Best for full medial delt"]},
+{id:"bndlr",name:"Band Lateral Raise",cues:["Stand on band","Progressive resistance","20-30 reps","Easy to superset","Joint friendly"]},
+],
+rdfc:[
+{id:"rdfc",name:"Reverse Cable Fly",cues:["Cables crossed, face height","Arms nearly straight","Rear delt + mid-trap","Light, quality","Posture builder"]},
+{id:"rdbf",name:"Reverse DB Fly (Incline)",cues:["Chest on incline bench","Raise out to sides","Squeeze rear delts","No momentum","8-15 reps"]},
+{id:"bpaf",name:"Band Pull-Apart",cues:["Band at face level","Pull horizontally","Squeeze shoulder blades","25-50 reps","Daily shoulder health"]},
+{id:"rfm",name:"Rear Delt Machine",cues:["Chest against pad","Full abduction","3s eccentric","Great for drop sets","Rhomboid + rear delt"]},
+{id:"rpro",name:"Prone Y-Raise",cues:["Face down on incline","Arms in Y pattern overhead","Lower trap + rear delt","2.5-5 lb — hard enough","Scap health builder"]},
+],
+tc:[
+{id:"tc",name:"Tricep Pushdown (Rope)",cues:["Elbows pinned","Spread rope, squeeze","Upright — no lean","Slow eccentric"]},
+{id:"tpb",name:"Pushdown (V-Bar)",cues:["Heavier loading","Elbows pinned, straight down","Full lockout","3×10-12 heavy","More load than rope"]},
+{id:"ohe",name:"Overhead Extension (Cable)",cues:["Face away, rope overhead","Extend forward and up","Deep long head stretch","Elbows forward, locked","Best overhead tricep work"]},
+{id:"ske",name:"Skull Crushers (EZ)",cues:["Lower to forehead or behind","Elbows at ceiling","Behind-head = more stretch","Control negative","12-15 reps"]},
+{id:"kbe",name:"KB Overhead Extension",cues:["KB by horns overhead","Lower behind head","Both hands — heavy","Elbows forward","Full extension"]},
+{id:"dkb",name:"Diamond Push-Ups",cues:["Hands together under chest","Elbows tight","Full lockout","BW tricep finisher","Great burnout"]},
+{id:"cbk",name:"Cable Kickback",cues:["Single arm, hinge slightly","Full arm extension behind","2s squeeze at peak","Isolation movement","Best long head contraction"]},
+],
+hc:[
+{id:"hc",name:"Hammer Curls",cues:["Neutral grip","No swing — arm pinned","Brachialis for thickness","Alternate or simultaneous"]},
+{id:"bbc",name:"Barbell Curl",cues:["Shoulder-width, EZ or straight","Controlled full contraction","No hip swing","Squeeze 1s","Heaviest curl — mass builder"]},
+{id:"ic",name:"Incline DB Curl",cues:["Incline 45-60°","Arms hang — deep stretch","Supinate at top","Best long head stretch","ROM is the point"]},
+{id:"prc",name:"Preacher Curl",cues:["Pad supports upper arm","Full extension, full contraction","Isolates completely","Watch elbow at bottom","DB or EZ bar"]},
+{id:"spc",name:"Spider Curl",cues:["Reverse incline bench","Arms hang, curl up","Brutal peak contraction","Can't cheat","Light, high squeeze"]},
+{id:"cbc",name:"Cable Curl",cues:["Low pulley, constant tension","EZ or straight bar","No dead spot at bottom","Better than DBs for load","Step back for lean"]},
+{id:"cross",name:"Cross-Body Hammer Curl",cues:["Curl across toward opposite shoulder","Brachialis + forearm emphasis","Different angle than standard","Alternate arms","Builds arm width"]},
+],
+// ═══ LOWER HYPERTROPHY ═══
+fs:[
+{id:"fs",name:"Front Squat",cues:["Clean grip preferred","Elbows HIGH","More upright","Quad-dominant","Brace hard"]},
+{id:"gbs",name:"Goblet Squat (Heavy)",cues:["Heavy DB/KB at chest","Elbows between knees","Self-limiting","70-100lb working sets","Front rack alternative"]},
+{id:"zs",name:"Zercher Squat",cues:["Bar in elbow crease","Extreme core demand","Forces upright","Position IS the challenge","Functional bracing"]},
+{id:"hs",name:"Hack Squat",cues:["Shoulders under pads","Lower to 90°+","Full foot push","Quad-focused","Good when spine is loaded"]},
+{id:"sms",name:"Smith Machine Squat",cues:["Feet forward of bar","More upright torso","Higher reps, less spinal load","Not 1:1 with free squats","Fatigue management tool"]},
+{id:"hbsq",name:"Heels-Elevated Squat",cues:["Squat shoes or plates under heels","More forward knee travel = more quad","Reduces ankle limitation","Same depth cues as normal","More upright naturally"]},
+{id:"le",name:"Leg Extension (Pre-Exhaust)",cues:["12 reps immediately before squatting","Quads pre-fatigued — less load needed","Less spinal stress for same stimulus","Research supports pre-exhaust for hypertrophy","Use 60% of normal squat weight after"]},
+],
+rdl:[
+{id:"rdl",name:"Romanian Deadlift",cues:["Slight knee bend, LOCKED","Push hips back — scrape shins","Go until stretch stops","Squeeze glutes at top","Best posterior chain builder"]},
+{id:"srdl",name:"Single-Leg RDL",cues:["One leg, slight bend","Free leg back as torso forward","DB opposite hand","Balance IS the stimulus","Aligns with glute med rehab"]},
+{id:"gm",name:"Good Morning",cues:["Bar on back","Push hips back, hinge","Slight knee bend","Go until stretch","Lighter — high neural demand"]},
+{id:"sldl",name:"Stiff-Leg Deadlift",cues:["Straighter legs than RDL","Bar drifts slightly forward","Torso nearly parallel","Greater stretch","Stretch IS the stimulus"]},
+{id:"kbsw",name:"Heavy KB Swing",cues:["Hip hinge explosive","Chest height max","Snap hips violently","70-106 lb KB","Power + conditioning"]},
+{id:"45hx",name:"45° Back Extension (Loaded)",cues:["GHD or 45° bench, pad at hip","Hinge then extend","Plate or DB at chest","Pure hip extension","Good when back is fatigued"]},
+{id:"prdl",name:"Pause RDL",cues:["2-3s pause at max stretch","More time at longest length","Builds hamstring at vulnerable position","70-80% of normal RDL","Stretched position drives growth"]},
+],
+lp:[
+{id:"lp",name:"Leg Press",cues:["Shoulder width, mid-platform","Lower to ~90°","Full foot, no cave","No full lockout","High = glute, low = quad"]},
+{id:"plp",name:"Pendulum Squat",cues:["Best quad machine if available","Arc mimics squat path","Deep ROM, zero spine load","Constant tension","Heavy loading safe"]},
+{id:"slp",name:"Single-Leg Press",cues:["One leg at a time","Fixes bilateral deficits","Mid-platform","Same ROM","Feel the working leg"]},
+{id:"sis",name:"Sissy Squat",cues:["Lean back, knees forward","Extreme quad stretch","Hold rack for balance","BW or light plate","Old-school quad destroyer"]},
+{id:"vst",name:"V-Squat Machine",cues:["Shoulders under pads, feet forward","Arc motion like pendulum","Quad isolation","No spine load","Most commercial gyms have one"]},
+{id:"le",name:"Leg Extension",cues:["Full lockout, squeeze 2s","3s eccentric","Isolation — pre-exhaust or finisher","Better for growth than previously thought","Recent evidence backs this"]},
+],
+wl:[
+{id:"wl",name:"Walking Lunges (DB)",cues:["Long stride — shin vertical","Upright, core braced","Push off front heel","Athletic pattern","DBs at sides"]},
+{id:"dfl",name:"Deficit Forward Lunge",cues:["Front foot on riser","More depth and stretch","Greater ROM = more stimulus","Lighter — harder","Quad emphasis"]},
+{id:"cslh",name:"Curtsy Lunge",cues:["Step back and across","Glute med + adductors","Lateral stability","Balance challenge","Multi-planar"]},
+{id:"lnl",name:"Lateral Lunge",cues:["Step wide to side","Sit back, trail leg straight","Push off to return","Adductor + glute","Athletic lateral pattern"]},
+{id:"rfl",name:"Smith Rear Foot Elevated Lunge",cues:["Smith for stability","Rear foot on bench","Pure quad drive","No balance variable","Load heavier"]},
+{id:"wkst",name:"Walking Step-Ups",cues:["Alternate legs on box","Keep moving","Single-leg endurance","Athletic conditioning + strength","16-20in box"]},
+],
+he:[
+{id:"he",name:"Hip Thrust (Barbell)",cues:["Upper back on bench","Drive heels, SQUEEZE glutes","PPT — ribs to pelvis","No lumbar hyperextension","Pad bar, go heavy"]},
+{id:"sgb",name:"Single-Leg Glute Bridge",cues:["One foot down, other raised","Drive through working heel","2s squeeze","Unilateral","Progress to elevated"]},
+{id:"cpt",name:"Cable Pull-Through",cues:["Face away, rope between legs","Hinge back, drive forward","Squeeze glutes at top","Constant tension","Teaches hinge well"]},
+{id:"fht",name:"Feet-Elevated Hip Thrust",cues:["Feet on box","Greater ROM","Deeper flexion at bottom","More stretch","BW, band, or bar"]},
+{id:"gkrs",name:"Glute Kickback (Cable)",cues:["Ankle strap","Drive back and up","Squeeze at extension","Pelvis neutral","12-20 reps"]},
+{id:"frp",name:"Frog Pump",cues:["Supine, soles together, knees out","Bridge squeezing glutes","No lockout rest","Bret Contreras rec","20-30 reps as finisher"]},
+{id:"bht",name:"Banded Hip Thrust",cues:["Band above knees","Forces glute med engagement","Two birds: max + med","With barbell or BW","Aligns with knee rehab"]},
+],
+lc:[
+{id:"lc",name:"Lying Leg Curl",cues:["Hips on pad","Curl past 90°, squeeze","3s negative","Dorsiflex for activation","Pair with RDL"]},
+{id:"stlc",name:"Seated Leg Curl",cues:["Pad above ankles","Curl under and back","Stronger in stretch position","Good for high reps","Full ROM"]},
+{id:"sblc",name:"Stability Ball Curl",cues:["Heels on ball, bridge up","Curl ball to glutes","Slow eccentric","Unstable = more stabilizers","Progress to single-leg"]},
+{id:"brdlc",name:"Banded Curl (Standing)",cues:["Band at ankle, anchored low","Curl to glute","Hips square","15-25 reps","Warm-up or finisher"]},
+{id:"sllc",name:"Single-Leg Lying Curl",cues:["One leg at a time","Fixes bilateral gaps","Same form","Slower eccentric","Feel each ham"]},
+{id:"tksw",name:"TKE (Terminal Knee Extension)",cues:["Band around knee, step back","Extend knee against band","VMO-specific activation","Kneesovertoesguy protocol","Supports your knee rehab"]},
+],
+ssc:[
+{id:"ssc",name:"Seated Calf Raise",cues:["Bent knee = soleus","Full ROM, 2s stretch pause","Deeper calf muscle","Complements standing","12-15 reps"]},
+{id:"slscr",name:"Single-Leg Seated Calf",cues:["One leg","Fixes asymmetry","Same tempo","Higher reps per leg","Unmasks weak side"]},
+{id:"lscr",name:"Leg Press Calf Raise",cues:["Balls of feet on platform","Full extension + stretch","Heavy possible","No machine needed","15-20 reps"]},
+{id:"tibraise",name:"Tibialis Raise",cues:["Wall lean, heels down","Toes toward shins","Anterior tibialis","Injury prevention","Balances lower leg"]},
+{id:"jmprp",name:"Jump Rope",cues:["Light continuous bouncing","Ankle stiffness + endurance","5-10 min blocks","Reactive calf strength","Conditioning + calves"]},
+],
+sp:[
+{id:"sp",name:"Sled Push",cues:["Low handle, 45° angle","Short choppy steps","Push through legs","Concentric-only","Great for knees"]},
+{id:"spl",name:"Sled Pull (Backward)",cues:["Face sled, walk backward","Knees high, lean back","VMO builder","Excellent for knee rehab","Pair with pushes"]},
+{id:"ba",name:"Battle Ropes",cues:["Alternating or double wave","Hips low, core braced","30-45s intervals","Full body metabolic","No impact"]},
+{id:"abe",name:"Assault Bike Sprint",cues:["Max effort 15-30s","Arms + legs","Full recovery between","Track watts","Pure conditioning"]},
+{id:"skerg",name:"Ski Erg",cues:["Pull handles with lat drive","Hip hinge powers pull","Posterior chain + conditioning","No leg impact","Recovery day option too"]},
+{id:"prowl",name:"Prowler (High Handles)",cues:["Upright, high handles","Walking pace — sustained","Less intense, more endurance","50-100 yards","Cardiac output on leg day"]},
+{id:"strd",name:"Stair/Stadium Runs",cues:["Sprint up, walk down","Concentric-dominant","Hip drive + conditioning","20-30s efforts","Free — no equipment"]},
+],
+// ═══ NEW EXERCISES (V4) ═══
+pjp:[
+{id:"pjp",name:"Push Press",cues:["Quarter dip, EXPLOSIVE hip drive","Legs launch bar off shoulders","Lock out overhead","Best overhead power exercise"]},
+{id:"bbohp",name:"Strict Press",cues:["Clean grip, bar at collarbone","Lock out over mid-foot","Squeeze glutes hard","Pure pressing strength"]},
+{id:"lm",name:"Landmine Press",cues:["Bar anchored, hold end","60° angle — shoulder friendly","Diagonal pressing for athletes","Single arm = anti-rotation"]},
+{id:"jkpr",name:"Push Jerk",cues:["Dip-drive then re-dip under","Catch in partial squat","Most weight overhead possible","Explosive timing + strength"]},
+{id:"svpr",name:"Viking Press",cues:["Landmine-style machine","Neutral grip, standing","Guided path, heavy safe","Mimics push press"]},
+{id:"dbohp",name:"DB Overhead Press",cues:["Start at shoulders","Brace — no lean","Lock out over ears","Standing for transfer"]},
+],
+plpu:[
+{id:"plpu",name:"Plyo Push-Ups",cues:["Explosive off bottom","Hands leave ground","Land soft","3-5 reps quality","CNS primer"]},
+{id:"mbcp2",name:"Med Ball Chest Pass",cues:["Ball at chest, max velocity","Full reset between reps","10-20 lb ball","Upper body ballistic"]},
+{id:"btp",name:"Band-Resisted Throws",cues:["Light bar + bands on Smith","Release at top","Accommodating resistance","3-5 reps max intent"]},
+],
+brd:[
+{id:"brd",name:"Broad Jumps",cues:["Horizontal power","Counter-movement, explode","Stick landing 2s","True lower body power"]},
+{id:"bj2",name:"Box Jumps",cues:["Vertical power","Triple extension","STEP DOWN","Quality over height"]},
+{id:"tjs",name:"Trap Bar Jumps",cues:["Light load 30-40%","Jump explosively","Loaded power","3-5 reps"]},
+],
+mbrot:[
+{id:"mbrot",name:"Med Ball Rotational Throw",cues:["Side-on to wall","Rotate from hips","Arms follow","Transverse plane power"]},
+{id:"cwc2",name:"Cable Woodchop (Explosive)",cues:["High-low or low-high","Rotate through hips","Athletic stance","8-10 per side"]},
+{id:"lmrt2",name:"Landmine Rotation (Explosive)",cues:["Bar in landmine, explosive arc","Hips drive","Heavier than med ball","6-8 per side"]},
+],
+pprs:[
+{id:"pprs",name:"Pallof Press",cues:["Cable at chest, press out","Resist rotation 2s hold","10 each side","Anti-rotation gold standard"]},
+{id:"cphl",name:"Pallof Walk",cues:["Press out and walk laterally","Maintain position","Anti-rotation under movement","8 steps each way"]},
+{id:"bdar",name:"Band Anti-Rotation Hold",cues:["Band at chest, extend","Hold 20s","Fight the pull","3 sets each side"]},
+{id:"cprc",name:"Cable Anti-Rotation Chop",cues:["High-to-low diagonal press","Resist rotation while pressing","Combines anti-rotation + pressing","8 per side"]},
+{id:"stbr",name:"Stability Ball Stir-the-Pot",cues:["Forearms on ball, plank position","Circle forearms like stirring a pot","Anti-extension + anti-rotation combined","8 circles each direction","Stuart McGill's favorite core exercise"]},
+{id:"bdbr",name:"Bird Dog",cues:["Quadruped, opposite arm+leg extend","Hold 3s at full extension","No rotation — hips stay level","Anti-rotation + extension combo","8 each side"]},
+],
+nkfl:[
+{id:"nkfl",name:"Neck 4-Way",cues:["Harness or manual resistance","Flexion, extension, lateral each side","Slow — never jerk","12 reps each direction","Concussion risk reduction"]},
+{id:"nkiso",name:"Neck Isometric Holds",cues:["Hand against head, resist 10s","All four directions","No movement — pure isometric","Build to harness work"]},
+],
+abwh:[
+{id:"abwh",name:"Ab Wheel Rollout",cues:["Knees or standing","Extend as far as control allows","No sagging","Anti-extension gold standard"]},
+{id:"bfr",name:"Body Saw",cues:["Forearm plank, feet on sliders","Push back, pull forward","Same stimulus as wheel","Longer lever = harder"]},
+{id:"hkn",name:"Hanging Knee Raise",cues:["Dead hang, curl knees up","PPT at top","No swing","Progress to straight leg"]},
+{id:"hlr",name:"Hanging Leg Raise (Straight)",cues:["Dead hang, straight legs to 90°","PPT at top — curl pelvis","Progression from knee raise","Advanced — full anti-extension"]},
+{id:"drfl",name:"Dragon Flag",cues:["Bench, grip behind head","Lower body straight, descend","Control the lowering — don't crash","Bruce Lee signature exercise","Advanced — scale with bent knees"]},
+{id:"fwplk",name:"Long-Lever Plank (Weighted)",cues:["Forearms far forward, plate on back","Arms extended past head","Max anti-extension demand","10-20s holds with load","McGill: position > duration"]},
+],
+lmrt:[
+{id:"lmrt",name:"Landmine Rotation",cues:["Bar in landmine, hold end","Rotate controlled arc","Hips drive","8 per side"]},
+{id:"cwc3",name:"Cable Woodchop",cues:["High-to-low or low-to-high","Hips rotate, arms follow","10 per side"]},
+{id:"mbrsl",name:"Rotational Med Ball Slam",cues:["Diagonal slam","Full body rotation","Chase ball","5-8 per side"]},
+],
+dflk:[
+{id:"dflk",name:"Dead Bug",cues:["Supine, arms up, knees 90°","Opposite arm+leg extend","Lower back stays on floor","Anti-extension + coordination"]},
+{id:"bdbr",name:"Bird Dog",cues:["Quadruped, opposite arm+leg","Hold 3s","No rotation — hips level","8 each side"]},
+{id:"hplk",name:"Hard-Style Plank",cues:["Forearm plank, max tension everywhere","Glutes, quads, fists, lats","10-15s holds","McGill: bracing > duration"]},
+{id:"stbr2",name:"Stir-the-Pot",cues:["Forearms on stability ball","Circle like stirring a pot","Anti-extension + anti-rotation","8 circles each direction"]},
+{id:"bbcr",name:"Bear Crawl (Slow)",cues:["Quadruped, knees 1in off floor","Crawl forward: opposite arm+leg","Keep back flat — no rocking","20 yards and back","Anti-extension under movement"]},
+{id:"scc",name:"Suitcase Crunch",cues:["Supine, one arm extended overhead","Curl up toward opposite knee","Anti-rotation + flexion","10 each side","Rotational endurance builder"]},
+],
+cwc:[
+{id:"cwc",name:"Cable Woodchop",cues:["High-low or low-high","Hips rotate","Arms are levers","10 per side"]},
+{id:"lmrt3",name:"Landmine Rotation",cues:["Bar in landmine","Controlled arc","Heavier option","8 per side"]},
+{id:"mbrot2",name:"Med Ball Rotational Throw",cues:["Ballistic version","Max velocity","4-6 per side"]},
+],
+kbsw:[
+{id:"kbsw",name:"KB Swing (Heavy)",cues:["Hip hinge explosive","Chest height max","Snap hips violently","70-106 lb KB","Posterior chain power"]},
+{id:"brd2",name:"Broad Jumps",cues:["Horizontal power","Counter-movement","Stick landing","Full reset"]},
+{id:"mbslam",name:"Med Ball Slam",cues:["Overhead, slam down","Hips drive","Full body power","6-8 reps"]},
+{id:"bj3",name:"Box Jumps (Low, Fast)",cues:["Lower box, max speed","Intent over height","Step down","CNS maintenance"]},
+],
+clr:[
+{id:"clr",name:"Cable Lateral Raise",cues:["Low pulley, behind back or front","Constant tension — no dead spot","Raise to shoulder height","Better curve than DBs"]},
+{id:"dc",name:"DB Lateral Raise",cues:["Slight elbow bend","Shoulder height max","Lead with elbows","Light, strict"]},
+{id:"mlr",name:"Machine Lateral Raise",cues:["Pads at elbow/wrist","Push harder — machine stabilizes","Good for drop sets","No cheating"]},
+{id:"lur",name:"Lu Raises",cues:["Front raise to 45° then lateral to T","Both anterior + medial delt","10-15 lbs","Lu Xiaojun signature"]},
+{id:"lnr",name:"Leaning Cable Lateral",cues:["Hold pole, lean away from cable","Greater ROM — deeper stretch","Hardest at bottom","Best full medial delt development"]},
+],
+ohe:[
+{id:"ohe",name:"Overhead Tricep Extension (Cable)",cues:["Face away, rope overhead","Extend forward and up","Deep long head stretch","Elbows forward, locked"]},
+{id:"ske",name:"Skull Crushers (EZ Bar)",cues:["Lower to forehead or behind head","Elbows at ceiling","Behind-head = more long head","12-15 reps"]},
+{id:"kbe",name:"KB Overhead Extension",cues:["KB by horns overhead","Lower behind head","Both hands — heavy load possible","Full extension"]},
+{id:"dkb",name:"Diamond Push-Ups",cues:["Hands together under chest","Elbows tight","Full lockout","BW tricep finisher"]},
+{id:"tc",name:"Tricep Pushdown (Rope)",cues:["Elbows pinned","Spread rope at bottom","Upright — no lean","Different angle from overhead"]},
+{id:"cbk",name:"Cable Kickback",cues:["Single arm, hinge slightly","Full extension behind","2s squeeze at peak","Best long head contraction"]},
+],
+ske:[
+{id:"ske",name:"Skull Crushers (EZ Bar)",cues:["Lower to forehead or behind head","Elbows at ceiling","Long head emphasis","Control negative"]},
+{id:"ohe",name:"Overhead Extension (Cable)",cues:["Face away, rope overhead","Deep stretch on long head","Elbows forward","Best overhead tricep work"]},
+{id:"cgbpb",name:"Close-Grip Bench (Light)",cues:["Hands 14-16in apart","Higher reps: 10-12","Tricep mass builder","Compound tricep option"]},
+{id:"dkb2",name:"Diamond Push-Ups",cues:["Hands together","Full lockout","BW finisher","Superset after pushdowns"]},
+{id:"kbe2",name:"KB Overhead Extension",cues:["KB by horns overhead","Lower behind head","Heavy loading","Full extension at top"]},
+],
+};
+
+// ── CONTRAST PAIRS + SUPERSETS ──
+// Seitz 2014 meta-analysis: heavy→explosive complexes improve power output via PAP
+const SUPERSETS = {
+  "upper-power": [
+    { pair:["bp","plpu"], label:"CONTRAST PAIR", note:"Heavy bench → plyo push-ups. Rest 3 min after bench, 90s after plyo. PAP: heavy primes fast." },
+  ],
+  "lower-power": [
+    { pair:["tcd","brd"], label:"CONTRAST PAIR", note:"Heavy deadlift → broad jumps. Rest 3 min after pull, 90s after jump. Same hip extension pattern." },
+  ],
+  "upper-hyp": [
+    { pair:["dc","rdfc"], label:"SUPERSET A", note:"Side + rear delts. No rest between, 60s after." },
+    { pair:["tc","hc"], label:"SUPERSET B", note:"Push-pull arms. No rest between, 60s after." },
+  ],
+  "lower-hyp": [
+    { pair:["lc","ssc"], label:"SUPERSET A", note:"Hamstrings + calves. No rest between, 60s after." },
+  ],
+};
+
+// ── TESTING PROTOCOL ──
+// Assess every 4-6 weeks to track whether the program is producing the right adaptations
+const TESTING = {
+  name: "PERFORMANCE TESTING",
+  note: "Test at end of deload week (W4) when fully recovered. Compare to previous block.",
+  tests: [
+    { name: "Vertical Jump", metric: "inches", why: "Direct measure of lower body power output (Markovic 2007). If this isn't going up, your power program isn't working." },
+    { name: "Broad Jump", metric: "inches", why: "Horizontal power — more sport-transferable than vertical for field athletes." },
+    { name: "10-Yard Sprint", metric: "seconds", why: "First-step acceleration. This is where a 270-lb athlete's explosiveness shows or doesn't." },
+    { name: "Bench Press 1RM or 3RM", metric: "lbs", why: "Upper body max strength benchmark. Test 3RM and estimate 1RM if no spotter." },
+    { name: "Squat 1RM or 3RM", metric: "lbs", why: "Lower body max strength benchmark." },
+    { name: "Med Ball Chest Pass (Distance)", metric: "feet", why: "Upper body power output. If strength is going up but this isn't, you're getting slow." },
+  ]
+};
+
+const CONDITIONING = [
+  { id:"cardiac", name:"CARDIAC OUTPUT", color:C.blue, freq:"2-3×/wk",
+    protocol:"30-45 min sustained HR 130-150 BPM",
+    detail:"Bike, row, incline walk. Conversational. Builds the aerobic engine for set-to-set and session-to-session recovery.",
+    options:[{name:"Incline Walk",desc:"10-15% grade, 3.0-3.5 mph, 30-45 min"},{name:"Assault Bike",desc:"HR 130-150, 25-35 min"},{name:"Rowing",desc:"2:00-2:10/500m, 4000-6000m"}]},
+  { id:"alactic", name:"ALACTIC POWER", color:C.accent, freq:"1-2×/wk",
+    protocol:"6-10s max effort, full recovery (1:10+ work:rest)",
+    detail:"Short violent efforts, complete recovery. Drives first-step speed and explosive output.",
+    options:[{name:"Hill Sprints",desc:"6-8s sprint, walk+60s rest, 6-10 reps"},{name:"Sled Sprint",desc:"Light, 15-20 yd, 90s rest, 8 reps"},{name:"Bike Sprint",desc:"Max 8s, easy 90s, 8-10 rounds"}]},
+  { id:"glycolytic", name:"GLYCOLYTIC", color:C.yellow, freq:"1×/wk max",
+    protocol:"20-60s high effort, 1:2-1:3 work:rest",
+    detail:"Sustained power past 10s. One session/week max. More steals from strength.",
+    options:[{name:"Bike Intervals",desc:"30s hard / 90s easy, 6-8 rounds"},{name:"Rower Intervals",desc:"250m hard / 90s rest, 6-8 rounds"},{name:"KB Complex",desc:"10 swings + 5 goblets, 60s rest, 5 rounds"}]},
+];
+
+// ── WEEK PERIODIZATION ──
+// Now periodizes TRAINING QUALITIES, not just load/volume.
+// Based on Cal Dietz triphasic + Westside conjugate principles.
+// Speed work waves independently from strength work.
+const WEEKS = [
+  { label:"ECCENTRIC EMPHASIS",tag:"Absorb",color:C.blue,loadMod:0.88,setMod:0,speedPct:"50%",
+    note:"Slow eccentrics (3-5s lowering) on all max-strength lifts. Builds force absorption capacity and connective tissue resilience. Speed work at 50% — establish bar speed baseline. This phase builds the foundation for the power expressed in later weeks.",
+    sched:[{d:"Mon",a:"upper-power",t:"lift"},{d:"Tue",a:"cardiac",t:"cond"},{d:"Wed",a:"lower-power",t:"lift"},{d:"Thu",a:"cardiac",t:"cond"},{d:"Fri",a:"upper-hyp",t:"lift"},{d:"Sat",a:"lower-hyp",t:"lift"},{d:"Sun",a:"off",t:"off"}]},
+  { label:"ISOMETRIC EMPHASIS",tag:"Hold",color:C.yellow,loadMod:0.94,setMod:0,speedPct:"55%",
+    note:"2s pause at mid-range or sticking point on max-strength lifts. Builds rate of force development at specific joint angles. Speed work at 55% — increasing load while maintaining velocity.",
+    sched:[{d:"Mon",a:"upper-power",t:"lift"},{d:"Tue",a:"alactic",t:"cond"},{d:"Wed",a:"lower-power",t:"lift"},{d:"Thu",a:"cardiac",t:"cond"},{d:"Fri",a:"upper-hyp",t:"lift"},{d:"Sat",a:"lower-hyp",t:"lift"},{d:"Sun",a:"off",t:"off"}]},
+  { label:"CONCENTRIC / POWER",tag:"Explode",color:C.red,loadMod:1.0,setMod:1,speedPct:"60%",
+    note:"Max effort concentric on all lifts. No slow eccentrics, no pauses — just move the weight as fast as possible. Speed work at 60%. +1 set on max-strength lifts. Peak expression week.",
+    sched:[{d:"Mon",a:"upper-power",t:"lift"},{d:"Tue",a:"alactic",t:"cond"},{d:"Wed",a:"lower-power",t:"lift"},{d:"Thu",a:"off",t:"off"},{d:"Fri",a:"upper-hyp",t:"lift"},{d:"Sat",a:"lower-hyp",t:"lift"},{d:"Sun",a:"cardiac",t:"cond"}]},
+  { label:"DELOAD — SPEED PRESERVED",tag:"Recover",color:C.green,loadMod:0.6,setMod:-2,speedPct:"50%",
+    note:"Max-strength lifts drop to 60% load and -2 sets. BUT: all ballistic work, speed work, and plyometrics stay at FULL volume and intensity. Power qualities degrade faster than strength — preserve them. Hypertrophy days cut volume 40%. Conditioning = easy cardiac only.",
+    sched:[{d:"Mon",a:"upper-power",t:"lift"},{d:"Tue",a:"cardiac",t:"cond"},{d:"Wed",a:"lower-power",t:"lift"},{d:"Thu",a:"off",t:"off"},{d:"Fri",a:"upper-hyp",t:"lift"},{d:"Sat",a:"lower-hyp",t:"lift"},{d:"Sun",a:"off",t:"off"}]},
+];
+
+// ── WARMUP PROTOCOLS (Evidence-based, 4-phase) ──
+// Phase 1: General (raise core temp, HR — Bishop 2003: 10 min minimum)
+// Phase 2: Dynamic Mobility (Behm & Chaouachi 2011: dynamic > static pre-lift)
+// Phase 3: Activation / CNS Priming (PAP literature: prime nervous system for heavy/explosive work)
+// Phase 4: Ramp-Up Sets (progressive loading to working weight — universally recommended)
+
+const WARMUPS = {
+  "upper-power": {
+    phases: [
+      { name: "GENERAL — RAISE CORE TEMP", time: "8-10 min", color: C.yellow,
+        note: "Goal: increase muscle temperature 1-2°C. Warmer tissue = faster contraction, more elastic connective tissue, reduced injury risk.",
+        movements: [
+          { name: "Row or Bike", detail: "8-10 min, moderate pace — light sweat, breathing elevated", cues: ["HR target: 120-140 BPM","Should be able to hold a conversation","Row preferred — engages lats, shoulders, hips","Don't go hard — this is NOT conditioning"] },
+        ]
+      },
+      { name: "DYNAMIC MOBILITY", time: "5 min", color: C.accent,
+        note: "Dynamic stretching improves ROM and power output pre-lift. Static stretching reduces force production 2-5% — avoid it before heavy pressing.",
+        movements: [
+          { name: "Arm Circles (forward + back)", detail: "10 each direction", cues: ["Progressive: small → large circles","Warms rotator cuff and shoulder capsule"] },
+          { name: "Band Dislocates", detail: "2×12", cues: ["Wide grip on band, pass over and behind head","Slow and controlled — feel the stretch","Wider grip = easier; narrow = more mobility demand","Opens thoracic spine and anterior shoulder"] },
+          { name: "Thoracic Spine Rotations", detail: "8 each side", cues: ["Quadruped or half-kneeling position","Hand behind head, rotate open toward ceiling","Hold 2s at end range","You NEED t-spine rotation for healthy pressing"] },
+          { name: "Push-Up to Downward Dog", detail: "8 reps", cues: ["Full push-up, then pike hips to sky","Press chest toward thighs in down dog","Stretches lats, shoulders, hamstrings","Warms up pressing pattern + overhead range"] },
+          { name: "Cat-Cow", detail: "8 reps", cues: ["Hands under shoulders, knees under hips","Arch hard (cow), round hard (cat)","Full spinal flexion and extension","Lubricates every vertebral segment"] },
+        ]
+      },
+      { name: "ACTIVATION + CNS PRIMING", time: "3-4 min", color: C.red,
+        note: "Activates scapular stabilizers and primes the nervous system for heavy loading. PAP effect: submaximal effort before max effort increases motor unit recruitment.",
+        movements: [
+          { name: "Band Pull-Aparts", detail: "2×15", cues: ["Light band at chest height","Pull to full abduction, squeeze scaps","Activates rear delts + lower traps","Protects shoulders during heavy pressing"] },
+          { name: "Scap Push-Ups", detail: "2×10", cues: ["Push-up position, arms locked","Protract (push floor away) then retract (squeeze scaps)","Only the shoulder blades move","Activates serratus anterior — critical for pressing"] },
+          { name: "Face Pulls (Light)", detail: "1×15", cues: ["High cable, external rotate at end","Light weight — activation, not fatigue","Warms rotator cuff under load","Last thing before you touch the barbell"] },
+          { name: "Explosive Clap Push-Ups", detail: "2×3", cues: ["Max intent, max speed","Primes chest + triceps for explosive output","Full recovery between sets","CNS activation — not a fatiguing set"] },
+        ]
+      },
+    ],
+    rampUp: {
+      exercise: "First Primary Lift",
+      note: "Enter your planned working weight. The app calculates progressive warm-up sets that prepare joints, connective tissue, and nervous system without accumulating fatigue.",
+      sets: [
+        { pct: 0, reps: 10, label: "Empty Bar", note: "Movement pattern, joint lubrication" },
+        { pct: 0.40, reps: 8, label: "40%", note: "Start loading — feel the groove" },
+        { pct: 0.60, reps: 5, label: "60%", note: "Moderate — dial in bracing and bar path" },
+        { pct: 0.75, reps: 3, label: "75%", note: "Getting heavy — last chance to assess readiness" },
+        { pct: 0.85, reps: 2, label: "85%", note: "Near working weight — prime the pattern" },
+        { pct: 0.92, reps: 1, label: "92%", note: "Single — full system check before working sets" },
+      ]
+    }
+  },
+  "lower-power": {
+    phases: [
+      { name: "GENERAL — RAISE CORE TEMP", time: "10 min", color: C.yellow,
+        note: "Lower body sessions require more warm-up time. Hips, knees, and ankles have more connective tissue to prepare. 10 minutes minimum.",
+        movements: [
+          { name: "Bike (upright or recumbent)", detail: "10 min, moderate pace", cues: ["Bike preferred over rower for lower body days","Warms quads, glutes, and hip flexors directly","Moderate resistance — not a conditioning piece","Light sweat, breathing elevated"] },
+        ]
+      },
+      { name: "DYNAMIC MOBILITY", time: "6-7 min", color: C.accent,
+        note: "Dynamic mobility for squats and pulls. Every rep should progressively increase ROM. Never force range — let the tissue open up.",
+        movements: [
+          { name: "Leg Swings (front-to-back)", detail: "10 each leg", cues: ["Hold rack for balance","Progressive: small → full range","Hip flexors and hamstrings","Stay tall — don't lean"] },
+          { name: "Leg Swings (lateral)", detail: "10 each leg", cues: ["Swing across body and out","Warms adductors and abductors","Control the swing — don't fling","Important for squat width setup"] },
+          { name: "Walking Knee Hugs", detail: "8 each leg", cues: ["Pull knee to chest while standing tall","Squeeze glute on stance leg","Hip flexor stretch + glute activation simultaneously","Walk forward with each rep"] },
+          { name: "Walking Lunge + Twist", detail: "6 each leg", cues: ["Deep lunge, rotate torso over front knee","Stretches hip flexor + rotates t-spine","Step through to next lunge","Multi-planar: hits sagittal and transverse planes"] },
+          { name: "Deep Squat Hold + Pry", detail: "2×20 sec", cues: ["Bodyweight deep squat, elbows inside knees","Push knees out with elbows — 'prying' the hips open","Rock side to side gently","Opens hips, ankles, and adductors simultaneously"] },
+          { name: "Ankle Dorsiflexion Stretch (Wall)", detail: "8 each side", cues: ["Foot 3-4in from wall, drive knee past toes","Heel stays flat on ground","If knee can't reach wall, you need this badly","Ankle mobility limits squat depth more than hip mobility"] },
+        ]
+      },
+      { name: "ACTIVATION + CNS PRIMING", time: "4-5 min", color: C.red,
+        note: "Glute activation is critical before heavy squats and pulls. Dormant glutes shift load to lower back and knees. Also primes explosive output via PAP.",
+        movements: [
+          { name: "Glute Bridges (Banded)", detail: "2×12", cues: ["Band above knees, push out against it","Squeeze glutes HARD at top — 2s hold","This is from your prehab protocol","Primes glute max before heavy squats"] },
+          { name: "Banded Lateral Walks", detail: "1×10 each way", cues: ["Quarter squat, stay low","Push knees out every step","Activates glute medius — your knee stability muscle","Also from your prehab — double duty"] },
+          { name: "Bodyweight Box Jumps", detail: "3 reps", cues: ["Low box (18-20in), max intent","Full triple extension","Step down — this is CNS priming, not conditioning","Fires fast-twitch motor units before heavy lifting"] },
+          { name: "Goblet Squat Hold", detail: "1×20 sec", cues: ["Light KB/DB, full depth hold","Breathe and let hips open","Final mobility check before barbell","If this feels restricted, extend mobility work"] },
+        ]
+      },
+    ],
+    rampUp: {
+      exercise: "First Primary Lift (Squat)",
+      note: "Squat ramp-ups are critical — more joints under load, higher injury risk. Never rush these. Each set should feel smoother than the last.",
+      sets: [
+        { pct: 0, reps: 10, label: "Empty Bar", note: "Groove the pattern — feel your stance" },
+        { pct: 0.35, reps: 8, label: "35%", note: "Light — check depth and knee tracking" },
+        { pct: 0.50, reps: 5, label: "50%", note: "Start bracing hard here" },
+        { pct: 0.65, reps: 4, label: "65%", note: "Moderate — should feel crisp" },
+        { pct: 0.78, reps: 3, label: "78%", note: "Getting heavy — belt on if you use one" },
+        { pct: 0.87, reps: 2, label: "87%", note: "Near working weight — assess how this moves" },
+        { pct: 0.93, reps: 1, label: "93%", note: "Single — last check before working sets" },
+      ]
+    }
+  },
+  "upper-hyp": {
+    phases: [
+      { name: "GENERAL — RAISE CORE TEMP", time: "8 min", color: C.yellow,
+        note: "Hypertrophy days are less neurally demanding but still require full tissue preparation. Warm muscles contract more efficiently across higher rep ranges.",
+        movements: [
+          { name: "Row or Bike", detail: "8 min, easy-moderate pace", cues: ["Slightly lower intensity than power days","Goal: light sweat, loose shoulders","Row works well — engages upper back"] },
+        ]
+      },
+      { name: "DYNAMIC MOBILITY", time: "5 min", color: C.accent,
+        note: "Focus on shoulder and thoracic mobility for pressing and pulling volume. Higher rep work demands good ROM to avoid impingement under fatigue.",
+        movements: [
+          { name: "Band Dislocates", detail: "2×15", cues: ["Slow and controlled over and back","Opens anterior shoulder for pressing volume","Wider grip = easier"] },
+          { name: "Thread the Needle", detail: "6 each side", cues: ["Quadruped, reach one arm under and through","Rotate thoracic spine, hold 2s","Opens t-spine for pressing and pulling","Follow the hand with your eyes"] },
+          { name: "Scap Push-Ups", detail: "2×10", cues: ["Protract hard, retract hard","Only scaps move — arms stay locked","Serratus anterior activation","Protects shoulders during volume pressing"] },
+          { name: "Wall Slides", detail: "2×8", cues: ["Back against wall, arms in 'goalpost'","Slide arms up overhead, keep contact with wall","Tests and improves overhead range","If you can't keep contact, t-spine is the limiter"] },
+          { name: "Arm Circles (progressive)", detail: "10 each direction", cues: ["Small to large circles","Forward then backward","Quick tempo — dynamic, not static","Final shoulder capsule warm-up"] },
+        ]
+      },
+      { name: "ACTIVATION", time: "3 min", color: C.red,
+        note: "Light activation — not CNS priming. Hypertrophy days don't need explosive priming, but they do need the stabilizers awake before volume.",
+        movements: [
+          { name: "Band Pull-Aparts", detail: "2×15", cues: ["Rear delt and mid-trap activation","Protects shoulders during press volume","Light band, high quality reps"] },
+          { name: "Light Lateral Raises", detail: "2×12", cues: ["5-10 lb DBs","Not working sets — just blood flow to medial delts","Pump primes the shoulders for overhead volume","Slow and controlled"] },
+          { name: "Light Cable Face Pulls", detail: "1×15", cues: ["External rotation at end","Rotator cuff warm-up under light load","Last activation before first working set"] },
+        ]
+      },
+    ],
+    rampUp: {
+      exercise: "First Primary Lift",
+      note: "Hypertrophy ramp-ups are shorter — you're working at lower percentages. 2-3 progressive sets to working weight is enough.",
+      sets: [
+        { pct: 0.40, reps: 10, label: "40%", note: "Light — feel the movement" },
+        { pct: 0.60, reps: 6, label: "60%", note: "Moderate — check form and muscle connection" },
+        { pct: 0.80, reps: 3, label: "80%", note: "Near working weight — ready to go" },
+      ]
+    }
+  },
+  "lower-hyp": {
+    phases: [
+      { name: "GENERAL — RAISE CORE TEMP", time: "10 min", color: C.yellow,
+        note: "Same rule as lower power — lower body needs more time. Hips and ankles especially benefit from extended warm-up duration.",
+        movements: [
+          { name: "Bike", detail: "10 min, moderate", cues: ["Moderate resistance","Directly warms quads, glutes, hip flexors","Light sweat before you leave the bike","Don't skip the full 10 minutes"] },
+        ]
+      },
+      { name: "DYNAMIC MOBILITY", time: "6 min", color: C.accent,
+        note: "Front squats and RDLs demand hip and ankle mobility. This sequence opens both while warming the movement patterns you'll use.",
+        movements: [
+          { name: "Hip 90/90 Switches", detail: "2×8 each side", cues: ["Seated, both knees at 90°","Rotate from internal to external","Hips should switch smoothly","If painful, reduce range — don't force"] },
+          { name: "World's Greatest Stretch", detail: "5 each side", cues: ["Lunge, plant hand, rotate open","Combines hip flexor, t-spine, hamstring, adductor","Hold each position 3-5s","Best single stretch in existence"] },
+          { name: "Walking Knee Hugs", detail: "8 each", cues: ["Pull knee high, squeeze stance glute","Hip flexor stretch + balance","Step through fluidly","Tall posture throughout"] },
+          { name: "Bodyweight RDL Reach", detail: "8 each leg", cues: ["Single-leg RDL with hands reaching to floor","Warms hamstrings through hip hinge pattern","Light stretch, not max range","Preps for heavy RDLs later"] },
+          { name: "Ankle Rocks (Half-Kneeling)", detail: "8 each side", cues: ["Half-kneeling, drive front knee past toes","Heel stays planted","Rock forward and back rhythmically","Opens ankle dorsiflexion for front squats"] },
+        ]
+      },
+      { name: "ACTIVATION", time: "4 min", color: C.red,
+        note: "Glute activation before all lower body work. Your glute medius weakness is the root cause of your knee issue — this is non-negotiable.",
+        movements: [
+          { name: "Banded Glute Bridges", detail: "2×12", cues: ["Band above knees, push out","Squeeze glutes 2s at top","PPT at lockout","From your prehab protocol"] },
+          { name: "Lateral Band Walks", detail: "1×10 each", cues: ["Quarter squat position","Controlled steps — no dragging","Feel it in side of hip — that's glute med","From your prehab protocol"] },
+          { name: "Bodyweight Walking Lunges", detail: "1×8 each", cues: ["Light — just movement prep","Long stride, upright torso","Warms up lunge pattern for later","Final movement before barbell"] },
+        ]
+      },
+    ],
+    rampUp: {
+      exercise: "First Primary Lift (Front Squat)",
+      note: "Front rack warm-up matters — wrists and elbows need progressive loading. Don't rush to working weight.",
+      sets: [
+        { pct: 0, reps: 8, label: "Empty Bar", note: "Groove front rack position — elbows up" },
+        { pct: 0.40, reps: 6, label: "40%", note: "Light — check rack integrity and depth" },
+        { pct: 0.60, reps: 4, label: "60%", note: "Moderate — start bracing hard" },
+        { pct: 0.80, reps: 2, label: "80%", note: "Near working weight — ready to go" },
+      ]
+    }
+  },
+};
+
+const DN = {"upper-power":"Upper Power","lower-power":"Lower Power","upper-hyp":"Upper Hypertrophy","lower-hyp":"Lower Hypertrophy"};
+const DIM = {"upper-power":0,"lower-power":1,"upper-hyp":2,"lower-hyp":3};
+
+const DAYS = [
+  // ═══ DAY 1: UPPER POWER (~24 sets, ~70 min target) ═══
+  { id:"upper-power", name:"UPPER POWER", focus:"Explosive → Powerful → Strong",
+    exercises:[
+      {id:"mbcp",name:"Med Ball Chest Pass",sets:3,reps:"5",tr:5,rpeT:7,rest:90,cat:"ballistic",muscles:["chest","shoulders"],track:false,volType:"power"},
+      {id:"pjp",name:"Push Press",sets:4,reps:"3-5",tr:4,rpeT:8,rest:180,cat:"power-strength",muscles:["shoulders","triceps","core","glutes"],track:true,volType:"power",tempo:true},
+      // CONTRAST PAIR: bench → plyo push-ups (Seitz 2014 PAP)
+      {id:"bp",name:"Barbell Bench Press",sets:4,reps:"3-5",tr:4,rpeT:8.5,rest:210,cat:"max-strength",muscles:["chest","triceps","shoulders"],track:true,volType:"strength",tempo:true,isContrast:"bp-plpu",contrastRest:210},
+      {id:"plpu",name:"Plyo Push-Ups (Contrast)",sets:2,reps:"3",tr:3,rpeT:7,rest:90,cat:"ballistic",muscles:["chest","shoulders"],track:false,volType:"power",isContrast:"bp-plpu",contrastRest:90},
+      {id:"wpu",name:"Weighted Pull-Ups",sets:4,reps:"4-6",tr:5,rpeT:8,rest:180,cat:"max-strength",muscles:["back","biceps"],track:true,volType:"strength",tempo:true},
+      {id:"br",name:"Barbell Row",sets:3,reps:"6-8",tr:7,rpeT:8,rest:150,cat:"strength",muscles:["back","biceps"],track:true,volType:"strength"},
+      // CORE: anti-rotation (McGill)
+      {id:"pprs",name:"Pallof Press",sets:2,reps:"10 ea",tr:10,rpeT:7,rest:60,cat:"core",muscles:["core"],track:false,volType:"core"},
+      // NECK (Collins: concussion risk reduction)
+      {id:"clr",name:"Cable Lateral Raise",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60,cat:"accessory",muscles:["shoulders"],track:false,volType:"hypertrophy"},
+      {id:"ohe",name:"Overhead Tricep Extension",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:60,cat:"accessory",muscles:["triceps"],track:false,volType:"hypertrophy"},
+      {id:"fc",name:"Face Pulls",sets:2,reps:"15-20",tr:17,rpeT:6.5,rest:60,cat:"health",muscles:["shoulders"],track:false,volType:"health"},
+    ]}, // Total: 26 sets
+
+  // ═══ DAY 2: LOWER POWER (~26 sets, ~75 min target) ═══
+  // Speed squat IS the squat work. No heavy squat + heavy dead same day.
+  { id:"lower-power", name:"LOWER POWER", focus:"Reactive → Fast → Heavy", prehab:true,
+    exercises:[
+      {id:"bj",name:"Box Jumps (Step Down)",sets:3,reps:"4",tr:4,rpeT:7,rest:120,cat:"ballistic",muscles:["quads","glutes"],track:false,volType:"power",kneeMod:"If knee pain >3/10: reduce box height or sub broad jumps (horizontal loading is more knee-friendly)"},
+      // DYNAMIC EFFORT: % based on squat max, waved by week (50/55/60/50)
+      {id:"bs",name:"Speed Squat (Dynamic Effort)",sets:6,reps:"2-3",tr:2,rpeT:6.5,rest:75,cat:"speed-strength",muscles:["quads","glutes","back"],track:true,volType:"power",isSpeed:true,kneeMod:"If knee pain: sub box squat (posterior loading, less knee shear). Same speed intent."},
+      // CONTRAST PAIR: heavy dead → broad jumps
+      {id:"tcd",name:"Trap Bar Deadlift",sets:4,reps:"3-5",tr:4,rpeT:8.5,rest:240,cat:"max-strength",muscles:["quads","glutes","hamstrings","back"],track:true,volType:"strength",tempo:true,isContrast:"tcd-brd",contrastRest:210},
+      {id:"brd",name:"Broad Jumps (Contrast)",sets:2,reps:"3",tr:3,rpeT:7,rest:90,cat:"ballistic",muscles:["quads","glutes"],track:false,volType:"power",isContrast:"tcd-brd",contrastRest:90},
+      {id:"bss",name:"Bulgarian Split Squat",sets:3,reps:"6 ea",tr:6,rpeT:8,rest:120,cat:"strength",muscles:["quads","glutes"],track:false,volType:"strength",kneeMod:"If knee pain: sub reverse lunge (less anterior knee loading) or step-up (aligns with prehab)."},
+      {id:"nrd",name:"Nordic Hamstring Curl",sets:3,reps:"4-6",tr:5,rpeT:8,rest:120,cat:"injury-prev",muscles:["hamstrings"],track:false,volType:"strength"},
+      // CORE: anti-extension + rotation supersetted
+      {id:"abwh",name:"Ab Wheel Rollout",sets:2,reps:"8-10",tr:9,rpeT:8,rest:60,cat:"core",muscles:["core"],track:false,volType:"core",ss:"C"},
+      {id:"lmrt",name:"Landmine Rotation",sets:2,reps:"8 ea",tr:8,rpeT:7,rest:60,cat:"core",muscles:["core"],track:false,volType:"core",ss:"C"},
+      {id:"fw",name:"Farmer's Walk",sets:3,reps:"40 yd",tr:1,rpeT:8,rest:90,cat:"carry",muscles:["core","grip","traps"],track:false,volType:"strength"},
+    ]}, // Total: 28 sets (but 6 speed sets are submaximal, plyos are low-fatigue)
+
+  // ═══ DAY 3: UPPER HYPERTROPHY (~30 sets, ~65 min with supersets) ═══
+  // Prioritizes POWER-ATHLETE muscle: upper back, traps, lateral delts, arms
+  { id:"upper-hyp", name:"UPPER HYPERTROPHY", focus:"Speed Maintenance → Athletic Mass",
+    exercises:[
+      {id:"mbcp",name:"Plyo Push-Ups (Speed Maint.)",sets:2,reps:"5",tr:5,rpeT:6,rest:60,cat:"ballistic",muscles:["chest","shoulders"],track:false,volType:"power"},
+      {id:"ibp",name:"Incline DB Press",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120,cat:"primary",muscles:["chest","shoulders","triceps"],track:true,volType:"hypertrophy"},
+      // UPPER BACK PRIORITY: thick traps + rhomboids = power athlete look + function
+      {id:"csr",name:"Cable Row (Close-Grip)",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90,cat:"primary",muscles:["back","biceps","traps"],track:false,volType:"hypertrophy"},
+      {id:"wpd",name:"Wide-Grip Pulldown",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:90,cat:"compound",muscles:["back","biceps"],track:false,volType:"hypertrophy"},
+      // SHOULDER WIDTH: lateral delts are the #1 visual width builder
+      {id:"aohp",name:"Arnold Press",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:120,cat:"compound",muscles:["shoulders","triceps"],track:false,volType:"hypertrophy"},
+      // SUPERSETTED ACCESSORIES
+      {id:"dc",name:"DB Lateral Raise",sets:4,reps:"12-15",tr:13,rpeT:7.5,rest:60,cat:"accessory",muscles:["shoulders"],track:false,volType:"hypertrophy",ss:"A"},
+      {id:"rdfc",name:"Reverse Cable Fly",sets:3,reps:"15",tr:15,rpeT:6.5,rest:60,cat:"accessory",muscles:["shoulders","back"],track:false,volType:"hypertrophy",ss:"A"},
+      {id:"tc",name:"Tricep Pushdown",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60,cat:"accessory",muscles:["triceps"],track:false,volType:"hypertrophy",ss:"B"},
+      {id:"hc",name:"Hammer Curls",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60,cat:"accessory",muscles:["biceps"],track:false,volType:"hypertrophy",ss:"B"},
+      {id:"dflk",name:"Dead Bug",sets:2,reps:"8 ea",tr:8,rpeT:7,rest:60,cat:"core",muscles:["core"],track:false,volType:"core"},
+      {id:"ske",name:"Skull Crushers (EZ Bar)",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:60,cat:"accessory",muscles:["triceps"],track:false,volType:"hypertrophy"},
+    ]},
+
+  // ═══ DAY 4: LOWER HYPERTROPHY (~28 sets, ~70 min) ═══
+  { id:"lower-hyp", name:"LOWER HYPERTROPHY", focus:"Speed Maintenance → Athletic Mass", prehab:true,
+    exercises:[
+      {id:"kbsw",name:"KB Swings (Speed Maint.)",sets:3,reps:"8",tr:8,rpeT:7,rest:60,cat:"ballistic",muscles:["glutes","hamstrings"],track:false,volType:"power"},
+      {id:"fs",name:"Front Squat",sets:4,reps:"6-8",tr:7,rpeT:7.5,rest:180,cat:"primary",muscles:["quads","core"],track:true,volType:"hypertrophy",kneeMod:"If knee pain: sub heels-elevated squat or hack squat (less forward lean stress)."},
+      {id:"rdl",name:"Romanian Deadlift",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:150,cat:"primary",muscles:["hamstrings","glutes","back"],track:true,volType:"hypertrophy"},
+      {id:"lp",name:"Leg Press",sets:3,reps:"10-12",tr:11,rpeT:8,rest:120,cat:"compound",muscles:["quads","glutes"],track:false,volType:"hypertrophy"},
+      {id:"he",name:"Hip Thrust",sets:3,reps:"10-12",tr:11,rpeT:8,rest:120,cat:"compound",muscles:["glutes","hamstrings"],track:false,volType:"hypertrophy"},
+      {id:"lc",name:"Lying Leg Curl",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:90,cat:"accessory",muscles:["hamstrings"],track:false,volType:"hypertrophy",ss:"A"},
+      {id:"ssc",name:"Seated Calf Raise",sets:3,reps:"12-15",tr:13,rpeT:8,rest:60,cat:"accessory",muscles:["calves"],track:false,volType:"hypertrophy",ss:"A"},
+      // ROTATIONAL POWER (consolidated here instead of spread across days)
+      {id:"mbrot",name:"Med Ball Rotational Throw",sets:3,reps:"4 ea",tr:4,rpeT:7,rest:60,cat:"ballistic",muscles:["core"],track:false,volType:"power"},
+      {id:"cwc",name:"Cable Woodchop",sets:2,reps:"10 ea",tr:10,rpeT:7,rest:60,cat:"core",muscles:["core"],track:false,volType:"core"},
+    ]},
+];
+
+const PREHAB = {
+  name:"KNEE / GLUTE MED PROTOCOL", note:"Before every Lower day + off-days.",
+  exercises:[
+    {id:"ph1",name:"Clamshells",sets:3,reps:"15 ea",cues:["Side-lying, hips stacked","Rotate top knee — hips still","Squeeze 2s","Band above knees to progress"]},
+    {id:"ph2",name:"Glute Bridges",sets:3,reps:"15",cues:["Drive heels, PPT, squeeze 2s","Band above knees","Progress to single-leg at 3×15"]},
+    {id:"ph3",name:"Banded Lateral Walks",sets:3,reps:"12 ea",cues:["Band above ankles","Quarter squat, stay low","Push knees OUT","No dragging"]},
+    {id:"ph4",name:"Step-Ups (Controlled)",sets:3,reps:"10 ea",cues:["12-16in box","TOP leg drives — zero back push","3s descent","Load only when form is perfect"]},
+    {id:"ph5",name:"Box Squat (Light)",sets:2,reps:"10",cues:["Sit back, 1s pause, stand","Knees track toes","Light — motor pattern work"]},
+  ]
+};
+
+// ═══════════════════════════════════════════════════════════════
+function Forge() {
+  const [view, setView] = useState("home");
+  const [week, setWeek] = useState(1);
+  const [dayIdx, setDayIdx] = useState(0);
+  const [logs, setLogs] = useState({});
+  const [fatigue, setFatigue] = useState({});
+  const [swaps, setSwaps] = useState({});
+  const [showCues, setShowCues] = useState(null);
+  const [showSwap, setShowSwap] = useState(null);
+  const [timer, setTimer] = useState(null);
+  const [timerOn, setTimerOn] = useState(false);
+  const [sessionStart, setSessionStart] = useState(null);
+  const [condIdx, setCondIdx] = useState(null);
+  const [calWeek, setCalWeek] = useState(1);
+  const [rampWeight, setRampWeight] = useState({});
+  const [squatMax, setSquatMax] = useState("");
+  const [testLog, setTestLog] = useState({});
+  const [warmupOpen, setWarmupOpen] = useState({});
+  const [importMsg, setImportMsg] = useState(null);
+  const fileRef = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+
+  // ── AUTO-LOAD from localStorage on mount ──
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("forge-data");
+      if (saved) {
+        const d = JSON.parse(saved);
+        if (d.logs) setLogs(d.logs);
+        if (d.fatigue) setFatigue(d.fatigue);
+        if (d.swaps) setSwaps(d.swaps);
+        if (d.week) setWeek(d.week);
+        if (d.rampWeight) setRampWeight(d.rampWeight);
+        if (d.squatMax) setSquatMax(d.squatMax);
+        if (d.testLog) setTestLog(d.testLog);
+        setImportMsg({ type: "ok", text: `Auto-loaded ${Object.keys(d.logs||{}).length} sets` });
+        setTimeout(() => setImportMsg(null), 3000);
+      }
+    } catch (err) { console.error("Load failed:", err); }
+    setLoaded(true);
+  }, []);
+
+  // ── AUTO-SAVE to localStorage on every change ──
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem("forge-data", JSON.stringify({
+        logs, fatigue, swaps, week, rampWeight, squatMax, testLog,
+        savedAt: new Date().toISOString(), version: "forge-2.0"
+      }));
+    } catch (err) { console.error("Save failed:", err); }
+  }, [logs, fatigue, swaps, week, rampWeight, squatMax, testLog, loaded]);
+
+  // ── MANUAL EXPORT (backup) ──
+  const exportData = () => {
+    const data = JSON.stringify({ logs, fatigue, swaps, week, rampWeight, squatMax, testLog, exportedAt: new Date().toISOString(), version: "forge-2.0" }, null, 2);
+    try {
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `forge-backup-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+      setImportMsg({ type: "ok", text: "Backup downloaded" });
+      setTimeout(() => setImportMsg(null), 3000);
+    } catch (err) { console.error("Export failed:", err); }
+  };
+
+  // ── Timer ──
+  useEffect(() => {
+    if (!timerOn || timer === null || timer <= 0) { if (timer === 0) setTimerOn(false); return; }
+    const t = setTimeout(() => setTimer(p => p - 1), 1000);
+    return () => clearTimeout(t);
+  }, [timer, timerOn]);
+
+  const fmt = s => `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
+
+  const importData = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        if (d.logs) setLogs(d.logs);
+        if (d.fatigue) setFatigue(d.fatigue);
+        if (d.swaps) setSwaps(d.swaps);
+        if (d.week) setWeek(d.week);
+        if (d.rampWeight) setRampWeight(d.rampWeight);
+        if (d.squatMax) setSquatMax(d.squatMax);
+        if (d.testLog) setTestLog(d.testLog);
+        setImportMsg({ type: "ok", text: `Loaded ${Object.keys(d.logs||{}).length} sets, week ${d.week||1}` });
+      } catch (err) {
+        setImportMsg({ type: "error", text: "Failed to parse file: " + err.message });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  // ── Keys ──
+  const lk = (w, d, ex, s) => `${w}-${d}-${ex}-${s}`;
+  const fk = (w, d) => `f${w}-${d}`;
+
+  const logSet = (exId, si, data) => {
+    setLogs(p => {
+      const k = lk(week, dayIdx, exId, si);
+      const n = { ...p, [k]: { ...p[k], ...data, ts: Date.now() } };
+      if (n[k].weight && n[k].reps && data.rpe) {
+        const ex = DAYS[dayIdx].exercises.find(e => e.id === exId);
+        if (ex) { setTimer(ex.rest); setTimerOn(true); }
+      }
+      return n;
+    });
+  };
+  const gl = (exId, si) => logs[lk(week, dayIdx, exId, si)] || {};
+  const setFat = (k, v) => setFatigue(p => ({ ...p, [fk(week, dayIdx)]: { ...p[fk(week, dayIdx)], [k]: v } }));
+  const gf = () => fatigue[fk(week, dayIdx)] || {};
+
+  const readinessMod = () => {
+    const f = gf();
+    if (!f.sleep || !f.energy || !f.soreness) return 1.0;
+    const t = f.sleep + f.energy + f.soreness;
+    if (t <= 6) return 0.85; if (t <= 8) return 0.92; if (t <= 10) return 0.96; return 1.0;
+  };
+
+  const getSuggestion = (exId) => {
+    for (let pw = week - 1; pw >= 1; pw--) {
+      for (let s = 9; s >= 0; s--) {
+        const e = logs[lk(pw, dayIdx, exId, s)];
+        if (e?.weight && e?.reps && e?.rpe) {
+          const ex = DAYS[dayIdx].exercises.find(x => x.id === exId);
+          if (!ex) return null;
+          const wM = WEEKS[week-1].loadMod / WEEKS[pw-1].loadMod;
+          const raw = suggestLoad(parseFloat(e.weight), parseInt(e.reps), e.rpe, ex.rpeT, ex.tr);
+          if (raw) { const adj = Math.round(raw * wM * readinessMod() / 5) * 5; return { weight: adj, basis: `W${pw}: ${e.weight}×${e.reps} @${e.rpe}`, readinessApplied: readinessMod() < 1 }; }
+        }
+      }
+    }
+    return null;
+  };
+
+  const deloadAlert = useMemo(() => {
+    if (week >= 4) return null;
+    let over = 0, tot = 0;
+    for (let w = Math.max(1, week-1); w <= week; w++) {
+      for (let d = 0; d < 4; d++) {
+        DAYS[d].exercises.forEach(ex => {
+          for (let s = 0; s < ex.sets + (WEEKS[w-1]?.setMod||0); s++) {
+            const e = logs[lk(w, d, ex.id, s)];
+            if (e?.rpe && ex.rpeT) { tot++; if (e.rpe > ex.rpeT + 0.5) over++; }
+          }
+        });
+      }
+    }
+    return tot >= 10 && over / tot > 0.5;
+  }, [logs, week]);
+
+  const needsCal = useMemo(() => {
+    if (week < 2) return false;
+    let hasAnchor = false;
+    Object.values(logs).forEach(v => { if (v.reps && parseInt(v.reps) <= 2 && v.rpe >= 9) hasAnchor = true; });
+    return !hasAnchor && Object.keys(logs).length > 20;
+  }, [logs, week]);
+
+  const weeklyVol = useMemo(() => {
+    const v = {};
+    DAYS.forEach(day => day.exercises.forEach(ex => {
+      const s = ex.sets + (WEEKS[week-1]?.setMod||0);
+      (ex.muscles||[]).forEach(m => { v[m] = (v[m]||0) + Math.max(s, 0); });
+    }));
+    return v;
+  }, [week]);
+
+  const dayPct = (w, d) => {
+    let t=0, dn=0;
+    DAYS[d].exercises.forEach(ex => {
+      const sc = Math.max(1, ex.sets + (WEEKS[w-1]?.setMod||0));
+      for (let s = 0; s < sc; s++) { t++; if (logs[lk(w, d, ex.id, s)]?.rpe) dn++; }
+    });
+    return t > 0 ? Math.round(dn/t*100) : 0;
+  };
+
+  const sessionDur = () => sessionStart ? Math.round((Date.now() - sessionStart) / 60000) : null;
+
+  const e1rmData = useMemo(() => {
+    const ex = {};
+    Object.entries(logs).forEach(([k, v]) => {
+      if (!v.weight || !v.reps) return;
+      const p = k.match(/^(\d+)-(\d+)-(.+)-(\d+)$/);
+      if (!p) return;
+      const [, w, d, eid] = p;
+      const day = DAYS[parseInt(d)];
+      const def = day?.exercises.find(e => e.id === eid);
+      if (!def?.track) return;
+      const val = e1RM(parseFloat(v.weight), parseInt(v.reps));
+      if (!ex[def.name]) ex[def.name] = {};
+      ex[def.name][`W${w}`] = Math.max(ex[def.name][`W${w}`] || 0, val);
+    });
+    return ex;
+  }, [logs]);
+
+  const getSwapCues = (exId, di) => {
+    const sn = swaps[`${di}-${exId}`];
+    if (SWAPS[exId]) {
+      const found = SWAPS[exId].find(s => s.name === (sn || DAYS[di]?.exercises.find(e=>e.id===exId)?.name));
+      if (found) return found.cues;
+      return SWAPS[exId][0]?.cues || [];
+    }
+    return [];
+  };
+
+  // ── STYLES ──
+  const card = (x) => ({ background: C.surface, border: `1px solid ${C.border}`, padding: "14px 16px", marginBottom: 10, borderRadius: 3, ...x });
+  const lbl = { fontSize: 9, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 6, fontWeight: 600 };
+  const bdg = (c) => ({ display:"inline-block", padding:"3px 8px", fontSize:8, letterSpacing:1, background:c+"20", color:c, borderRadius:2, fontWeight:700, textTransform:"uppercase" });
+  const inp = { background:C.surface2, border:`1px solid ${C.border}`, color:C.text, padding:"10px 8px", fontSize:14, fontFamily:F, borderRadius:3, textAlign:"center", width:"100%" };
+  const rpB = (act, v) => { const c = v<=7?C.green:v<=8.5?C.yellow:C.red; return {padding:"10px 0",flex:1,background:act?c+"30":C.surface2,color:act?c:C.textDim,border:`1px solid ${act?c:C.border}`,fontSize:13,fontFamily:F,cursor:"pointer",borderRadius:3,fontWeight:act?700:400,textAlign:"center"}; };
+  const bk = { background:"none", border:"none", color:C.accent, fontSize:10, fontFamily:F, cursor:"pointer", padding:"8px 0", marginBottom:8, letterSpacing:2 };
+  const bt = (v, c) => ({ padding:"8px 14px", background:v==="primary"?(c||C.accent):v==="soft"?(c||C.accent)+"18":C.surface2, color:v==="primary"?"#fff":(c||C.textMuted), border:`1px solid ${v==="primary"?(c||C.accent):C.border}`, fontSize:10, fontFamily:F, cursor:"pointer", letterSpacing:1, fontWeight:600, borderRadius:3, textTransform:"uppercase" });
+  const catC = c => ({ballistic:C.accent,"speed-strength":"#e07030","power-strength":"#d06030","max-strength":C.red,strength:C.blue,primary:C.red,compound:C.blue,accessory:C.textDim,carry:C.green,conditioning:C.yellow,health:C.green,"injury-prev":C.green,power:C.accent,core:C.purple}[c]||C.textDim);
+  const bar = (pct, c) => <div style={{height:4,background:C.surface3,borderRadius:3,overflow:"hidden",width:"100%",marginTop:6}}><div style={{width:`${pct}%`,height:"100%",background:c||C.accent,borderRadius:3,transition:"width 0.4s"}}/></div>;
+
+  const dataCount = Object.keys(logs).length;
+
+  // ══════ HOME ══════
+  const renderHome = () => {
+    const wk = WEEKS[week-1];
+    return <div style={{padding:16}}>
+      {/* Data bar — auto-saves, backup download available */}
+      <div style={card({display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"})}>
+        <div style={{fontSize:10,color:C.green}}>✓ {dataCount > 0 ? `${dataCount} sets · auto-saved` : "Auto-save active"}</div>
+        <div style={{display:"flex",gap:6}}>
+          <button style={bt("soft",C.green)} onClick={exportData}>↓ BACKUP</button>
+          <button style={bt("soft",C.blue)} onClick={()=>fileRef.current?.click()}>↑ RESTORE</button>
+          <input ref={fileRef} type="file" accept=".json,.txt" style={{display:"none"}} onChange={importData} />
+        </div>
+      </div>
+      <div style={{fontSize:9,color:C.textDim,marginBottom:10,paddingLeft:4}}>Data saves automatically. Backup downloads a file. Restore imports a backup.</div>
+
+      {importMsg && <div style={card({borderLeft:`3px solid ${importMsg.type==="ok"?C.green:C.red}`,background:importMsg.type==="ok"?C.greenBg:C.redBg})}>
+        <div style={{fontSize:11,color:importMsg.type==="ok"?C.green:C.red}}>{importMsg.text}</div>
+      </div>}
+
+      {/* Week selector */}
+      <div style={{display:"flex",gap:6,marginBottom:14}}>
+        {WEEKS.map((w,i)=><button key={i} onClick={()=>setWeek(i+1)} style={{flex:1,padding:"10px 4px",background:week===i+1?w.color+"25":C.surface,color:week===i+1?w.color:C.textDim,border:`1px solid ${week===i+1?w.color:C.border}`,fontFamily:F,fontSize:9,cursor:"pointer",borderRadius:3,fontWeight:700,letterSpacing:1}}>W{i+1}<br/><span style={{fontSize:8,fontWeight:400}}>{w.tag}</span></button>)}
+      </div>
+
+      {deloadAlert && <div style={card({borderLeft:`3px solid ${C.red}`,background:C.redBg})}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.red,fontWeight:700,marginBottom:4}}>⚠ EARLY DELOAD SIGNAL</div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.7}}>50%+ of sets exceeding target RPE. Fatigue is outpacing recovery. Consider deloading now.</div>
+      </div>}
+
+      {needsCal && <div style={card({borderLeft:`3px solid ${C.purple}`,background:C.purpleBg})}>
+        <div style={{fontSize:10,letterSpacing:2,color:C.purple,fontWeight:700,marginBottom:4}}>RPE CALIBRATION</div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.7}}>20+ sets logged, no max-effort singles/doubles. Test a heavy single on bench or squat to anchor your RPE scale.</div>
+      </div>}
+
+      <div style={card({borderLeft:`3px solid ${wk.color}`})}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+          <div style={{fontSize:15,fontWeight:700,letterSpacing:2}}>WEEK {week}</div>
+          <span style={bdg(wk.color)}>{wk.label}</span>
+        </div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.7}}>{wk.note}</div>
+      </div>
+
+      <div style={lbl}>Training Days</div>
+      {DAYS.map((d,i)=>{const p=dayPct(week,i);const pc=p===100?C.green:p>0?C.yellow:C.textDim;
+        return <div key={d.id} style={card({cursor:"pointer",borderLeft:`3px solid ${p===100?C.green:"transparent"}`})} onClick={()=>{setDayIdx(i);setView("train");setSessionStart(null);}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div><div style={{fontSize:12,fontWeight:700,letterSpacing:2}}>{d.name}</div><div style={{fontSize:10,color:C.textMuted,marginTop:2}}>{d.focus}</div></div>
+            <div style={{fontSize:16,fontWeight:700,color:pc}}>{p}%</div>
+          </div>{bar(p,pc)}</div>;})}
+
+      <div style={card({cursor:"pointer",borderLeft:`3px solid ${C.green}`})} onClick={()=>setView("prehab")}>
+        <div style={{fontSize:11,fontWeight:700,letterSpacing:2,color:C.green}}>PREHAB PROTOCOL →</div>
+        <div style={{fontSize:10,color:C.textMuted,marginTop:2}}>Knee / Glute Med</div>
+      </div>
+
+      <div style={{...lbl,marginTop:14}}>Volume Landmarks (weekly sets)</div>
+      <div style={card()}>
+        {Object.entries(weeklyVol).sort((a,b)=>b[1]-a[1]).map(([m,sets])=>{
+          const lm = LANDMARKS[m]; if (!lm) return null;
+          const pct = Math.min(100,(sets/lm.mrv)*100);
+          const zc = sets<=lm.mev?C.blue:sets<=lm.mav?C.green:sets<=lm.mrv?C.yellow:C.red;
+          const zn = sets<=lm.mev?"Below MEV":sets<=lm.mav?"In MAV":sets<=lm.mrv?"Near MRV":"Over MRV";
+          return <div key={m} style={{marginBottom:8}}>
+            <div style={{display:"flex",justifyContent:"space-between",fontSize:10,marginBottom:3}}>
+              <span style={{color:C.textMuted,textTransform:"capitalize"}}>{m}</span>
+              <span style={{color:zc,fontWeight:700}}>{sets} sets · {zn}</span>
+            </div>
+            <div style={{height:6,background:C.surface3,borderRadius:3,overflow:"hidden",position:"relative"}}>
+              <div style={{position:"absolute",left:`${(lm.mev/lm.mrv)*100}%`,top:0,bottom:0,width:1,background:C.blue+"60"}}/>
+              <div style={{position:"absolute",left:`${(lm.mav/lm.mrv)*100}%`,top:0,bottom:0,width:1,background:C.green+"60"}}/>
+              <div style={{width:`${pct}%`,height:"100%",background:zc,borderRadius:3}}/>
+            </div>
+          </div>;})}
+        <div style={{display:"flex",gap:12,marginTop:8,fontSize:8,color:C.textDim}}>
+          <span><span style={{color:C.blue}}>■</span> MEV</span>
+          <span><span style={{color:C.green}}>■</span> MAV</span>
+          <span><span style={{color:C.yellow}}>■</span> MRV</span>
+        </div>
+      </div>
+    </div>;
+  };
+
+  // ══════ TRAIN ══════
+  const renderTrain = () => {
+    const day = DAYS[dayIdx]; const wk = WEEKS[week-1]; const f = gf(); const rM = readinessMod(); const dur = sessionDur();
+    const ss = SUPERSETS[day.id] || []; const ssMap = {}; ss.forEach(s => s.pair.forEach(id => { ssMap[id] = s; }));
+    const rendered = new Set();
+
+    return <div style={{padding:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <button style={bk} onClick={()=>setView("home")}>← PROGRAM</button>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          {sessionStart && <span style={{fontSize:10,color:C.textDim}}>⏱ {dur}m</span>}
+          <span style={{fontSize:8,color:C.green,fontFamily:F}}>✓ auto-saving</span>
+        </div>
+      </div>
+
+      <div style={{marginBottom:14}}>
+        <div style={{fontSize:15,fontWeight:700,letterSpacing:3}}>{day.name}</div>
+        <div style={{fontSize:10,color:C.textMuted,marginTop:2}}>{day.focus} · W{week} {wk.label}</div>
+      </div>
+
+      {!sessionStart && <button style={{...bt("primary"),width:"100%",padding:"14px",marginBottom:14}} onClick={()=>setSessionStart(Date.now())}>START SESSION</button>}
+
+      {/* ── STRUCTURED WARM-UP PROTOCOL ── */}
+      {(() => {
+        const wu = WARMUPS[day.id];
+        if (!wu) return null;
+        const toggleWU = (key) => setWarmupOpen(p => ({ ...p, [key]: !p[key] }));
+        const rw = rampWeight[dayIdx] || "";
+        const rwNum = parseFloat(rw);
+        return <>
+          {wu.phases.map((phase, pi) => {
+            const key = `${dayIdx}-p${pi}`;
+            const open = warmupOpen[key] !== false; // default open
+            return <div key={pi} style={card({borderLeft:`3px solid ${phase.color}`})}>
+              <div style={{cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center"}} onClick={()=>toggleWU(key)}>
+                <div>
+                  <div style={{fontSize:9,letterSpacing:2,color:phase.color,fontWeight:700}}>{phase.name}</div>
+                  <div style={{fontSize:10,color:C.textDim,marginTop:2}}>{phase.time}</div>
+                </div>
+                <span style={{fontSize:12,color:C.textDim}}>{open ? "▼" : "▶"}</span>
+              </div>
+              {open && <>
+                <div style={{fontSize:10,color:C.textMuted,lineHeight:1.7,marginTop:8,marginBottom:10,fontStyle:"italic"}}>{phase.note}</div>
+                {phase.movements.map((mv, mi) => (
+                  <div key={mi} style={{background:C.surface2,border:`1px solid ${C.border}`,padding:"10px 14px",marginBottom:6,borderRadius:3}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+                      <div style={{fontSize:12,fontWeight:700,letterSpacing:1}}>{mv.name}</div>
+                      <div style={{fontSize:10,color:phase.color,fontWeight:600}}>{mv.detail}</div>
+                    </div>
+                    {mv.cues.map((c,ci) => <div key={ci} style={{fontSize:11,color:C.textMuted,padding:"2px 0",lineHeight:1.7}}><span style={{color:phase.color,marginRight:8}}>—</span>{c}</div>)}
+                  </div>
+                ))}
+              </>}
+            </div>;
+          })}
+
+          {/* Ramp-Up Set Calculator */}
+          <div style={card({borderLeft:`3px solid ${C.purple}`})}>
+            <div style={{fontSize:9,letterSpacing:2,color:C.purple,fontWeight:700,marginBottom:4}}>RAMP-UP SETS — {wu.rampUp.exercise}</div>
+            <div style={{fontSize:10,color:C.textMuted,lineHeight:1.7,marginBottom:10,fontStyle:"italic"}}>{wu.rampUp.note}</div>
+            <div style={{marginBottom:10}}>
+              <div style={{fontSize:9,color:C.textDim,letterSpacing:1,marginBottom:4}}>PLANNED WORKING WEIGHT (lbs)</div>
+              <input style={{...inp,maxWidth:120}} type="number" inputMode="decimal" placeholder="e.g. 275"
+                value={rw} onChange={e => setRampWeight(p => ({...p, [dayIdx]: e.target.value}))} />
+            </div>
+            {wu.rampUp.sets.map((s, si) => {
+              const weight = s.pct === 0 ? 45 : rwNum ? Math.round(rwNum * s.pct / 5) * 5 : "—";
+              return <div key={si} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderBottom:`1px solid ${C.border}`}}>
+                <div style={{minWidth:40,fontSize:10,color:C.purple,fontWeight:700}}>{s.label}</div>
+                <div style={{minWidth:55,fontSize:14,fontWeight:700,color:C.text}}>{weight}{typeof weight === "number" ? " lbs" : ""}</div>
+                <div style={{fontSize:10,color:C.textDim}}>× {s.reps}</div>
+                <div style={{flex:1,fontSize:9,color:C.textMuted,textAlign:"right"}}>{s.note}</div>
+              </div>;
+            })}
+          </div>
+        </>;
+      })()}
+
+      {day.prehab && <div style={card({borderLeft:`3px solid ${C.green}`,cursor:"pointer"})} onClick={()=>setView("prehab")}>
+        <div style={{fontSize:9,letterSpacing:2,color:C.green,fontWeight:700}}>⚡ PREHAB FIRST →</div>
+      </div>}
+
+      {/* Readiness */}
+      <div style={card()}>
+        <div style={{...lbl,marginBottom:10}}>Readiness</div>
+        <div style={{display:"flex",gap:16}}>
+          {["Sleep","Energy","Soreness"].map(m=><div key={m} style={{flex:1}}>
+            <div style={{fontSize:9,color:C.textDim,letterSpacing:1,marginBottom:6,textTransform:"uppercase",textAlign:"center"}}>{m}</div>
+            <div style={{display:"flex",gap:4}}>
+              {[1,2,3,4,5].map(v=>{const a=f[m.toLowerCase()]===v;const c=v>=4?C.green:v>=2?C.yellow:C.red;
+                return <button key={v} onClick={()=>setFat(m.toLowerCase(),v)} style={{flex:1,height:36,borderRadius:3,border:`1px solid ${a?c:C.border}`,background:a?c+"30":C.surface2,color:a?c:C.textDim,fontSize:13,fontFamily:F,cursor:"pointer",fontWeight:a?700:400}}>{v}</button>;})}
+            </div>
+          </div>)}
+        </div>
+        {rM < 1 && <div style={{marginTop:10,padding:"8px 12px",background:rM<=0.85?C.redBg:C.yellowBg,borderLeft:`3px solid ${rM<=0.85?C.red:C.yellow}`,fontSize:10,color:rM<=0.85?C.red:C.yellow,lineHeight:1.6}}>
+          {rM<=0.85?"Severe fatigue. Loads reduced 15%.":rM<=0.92?"Low readiness. Loads reduced 8%.":"Moderate. Loads reduced 4%."}
+          {" "}Applied to all suggestions.
+        </div>}
+      </div>
+
+      {/* Exercises */}
+      {day.exercises.map(ex => {
+        if (rendered.has(ex.id)) return null;
+        const ssInfo = ssMap[ex.id];
+        const group = ssInfo ? day.exercises.filter(e => ssInfo.pair.includes(e.id)) : [ex];
+        group.forEach(e => rendered.add(e.id));
+
+        return <div key={group.map(e=>e.id).join("-")}>
+          {ssInfo && <div style={{padding:"6px 12px",background:C.purpleBg,border:`1px solid ${C.purple}30`,borderRadius:"3px 3px 0 0",fontSize:9,letterSpacing:2,color:C.purple,fontWeight:700}}>
+            {ssInfo.label} — {ssInfo.note}
+          </div>}
+          {group.map(gex => {
+            const sc = Math.max(1, gex.sets + wk.setMod);
+            const sug = getSuggestion(gex.id);
+            const swapOpts = SWAPS[gex.id];
+            const curSwap = swaps[`${dayIdx}-${gex.id}`];
+            const cues = getSwapCues(gex.id, dayIdx);
+
+            return <div key={gex.id} style={card({borderLeft:`3px solid ${catC(gex.cat)}`,borderRadius:ssInfo?"0 0 3px 3px":3})}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6}}>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:13,fontWeight:700,letterSpacing:1}}>{curSwap||gex.name}</div>
+                  <div style={{fontSize:10,color:C.textMuted,marginTop:3}}>{sc}×{gex.reps} · RPE {gex.rpeT} · Rest {gex.rest>=60?`${Math.round(gex.rest/60*10)/10}m`:`${gex.rest}s`}</div>
+                </div>
+                <span style={bdg(catC(gex.cat))}>{gex.cat}</span>
+              </div>
+
+              {sug && <div style={{padding:"8px 10px",background:C.accentBg,borderLeft:`3px solid ${C.accent}`,marginBottom:10,borderRadius:2}}>
+                <div style={{fontSize:9,letterSpacing:2,color:C.accent,fontWeight:700,marginBottom:2}}>SUGGESTED {sug.readinessApplied?"(readiness-adj)":""}</div>
+                <div style={{fontSize:11,color:C.textMuted}}><span style={{color:C.text,fontWeight:700}}>{sug.weight} lbs</span> <span style={{color:C.textDim,fontSize:10}}>← {sug.basis}</span></div>
+              </div>}
+
+              {/* TEMPO PRESCRIPTION (triphasic — changes by week) */}
+              {gex.tempo && <div style={{padding:"6px 10px",background:C.blueBg,borderLeft:`3px solid ${C.blue}`,marginBottom:10,borderRadius:2}}>
+                <div style={{fontSize:9,letterSpacing:2,color:C.blue,fontWeight:700,marginBottom:2}}>TEMPO — {wk.label}</div>
+                <div style={{fontSize:11,color:C.textMuted}}>
+                  {week===1?"3-5s eccentric (lowering). Control the weight down. Build force absorption.":
+                   week===2?"2s isometric pause at sticking point. Hold mid-range. Build RFD at specific joint angle.":
+                   week===3?"Max concentric speed. No tempo manipulation. Move the weight as fast as possible.":
+                   "Normal tempo. 60% load. Focus on movement quality, not speed or control."}
+                </div>
+              </div>}
+
+              {/* SPEED SQUAT % CALCULATOR */}
+              {gex.isSpeed && <div style={{padding:"8px 10px",background:"#e0703018",borderLeft:`3px solid #e07030`,marginBottom:10,borderRadius:2}}>
+                <div style={{fontSize:9,letterSpacing:2,color:"#e07030",fontWeight:700,marginBottom:4}}>SPEED WORK — {wk.speedPct} of squat max</div>
+                <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:4}}>
+                  <span style={{fontSize:10,color:C.textDim}}>Squat Max:</span>
+                  <input style={{...inp,maxWidth:80,padding:"6px"}} type="number" inputMode="decimal" placeholder="lbs" value={squatMax} onChange={e=>setSquatMax(e.target.value)} />
+                  {squatMax && <span style={{fontSize:13,fontWeight:700,color:"#e07030"}}>
+                    → {Math.round(parseFloat(squatMax) * parseFloat(wk.speedPct)/100 / 5) * 5} lbs
+                  </span>}
+                </div>
+                <div style={{fontSize:10,color:C.textDim}}>Max bar speed on every rep. If the bar slows down, the set is over.</div>
+              </div>}
+
+              {/* KNEE MODIFICATION */}
+              {gex.kneeMod && <div style={{padding:"6px 10px",background:C.greenBg,borderLeft:`3px solid ${C.green}`,marginBottom:10,borderRadius:2}}>
+                <div style={{fontSize:9,letterSpacing:2,color:C.green,fontWeight:700,marginBottom:2}}>KNEE PROTOCOL NOTE</div>
+                <div style={{fontSize:10,color:C.textMuted,lineHeight:1.6}}>{gex.kneeMod}</div>
+              </div>}
+
+              <div style={{display:"flex",gap:8,marginBottom:8}}>
+                <button style={{...bk,marginBottom:0,fontSize:9}} onClick={()=>setShowCues(showCues===gex.id?null:gex.id)}>{showCues===gex.id?"▼ CUES":"▶ CUES"}</button>
+                {swapOpts && <button style={{...bk,marginBottom:0,fontSize:9,color:C.blue}} onClick={()=>setShowSwap(showSwap===gex.id?null:gex.id)}>↔ SWAP</button>}
+              </div>
+
+              {showCues===gex.id && <div style={{background:C.surface2,border:`1px solid ${C.border}`,padding:"10px 14px",marginBottom:10,borderRadius:3,borderLeft:`3px solid ${catC(gex.cat)}`}}>
+                {cues.map((c,i)=><div key={i} style={{fontSize:11,color:C.textMuted,padding:"4px 0",lineHeight:1.7}}><span style={{color:catC(gex.cat),marginRight:8}}>—</span>{c}</div>)}
+              </div>}
+
+              {showSwap===gex.id && swapOpts && <div style={{background:C.surface2,border:`1px solid ${C.border}`,padding:"10px 14px",marginBottom:10,borderRadius:3}}>
+                {swapOpts.map(opt=><button key={opt.id} onClick={()=>{setSwaps(p=>({...p,[`${dayIdx}-${gex.id}`]:opt.name}));setShowSwap(null);}}
+                  style={{display:"block",width:"100%",padding:"10px 12px",marginBottom:4,background:(curSwap||gex.name)===opt.name?C.blueBg:"transparent",color:(curSwap||gex.name)===opt.name?C.blue:C.textMuted,border:`1px solid ${(curSwap||gex.name)===opt.name?C.blue:C.border}`,borderRadius:3,fontFamily:F,fontSize:11,cursor:"pointer",textAlign:"left"}}>
+                  {opt.name}</button>)}
+              </div>}
+
+              <div>
+                <div style={{display:"grid",gridTemplateColumns:"28px 1fr 1fr",gap:6,marginBottom:6}}>
+                  <div/><div style={{fontSize:8,color:C.textDim,letterSpacing:1,textAlign:"center"}}>WEIGHT</div><div style={{fontSize:8,color:C.textDim,letterSpacing:1,textAlign:"center"}}>REPS</div>
+                </div>
+                {Array.from({length:sc}).map((_,si)=>{
+                  const sl = gl(gex.id, si);
+                  return <div key={si} style={{marginBottom:8}}>
+                    <div style={{display:"grid",gridTemplateColumns:"28px 1fr 1fr",gap:6,alignItems:"center",marginBottom:4}}>
+                      <div style={{fontSize:11,color:C.textDim,fontWeight:700,textAlign:"center"}}>{si+1}</div>
+                      <input style={inp} type="number" inputMode="decimal" placeholder={sug?String(sug.weight):"lbs"} value={sl.weight||""} onChange={e=>logSet(gex.id,si,{weight:e.target.value})}/>
+                      <input style={inp} type="number" inputMode="numeric" placeholder={String(gex.tr)} value={sl.reps||""} onChange={e=>logSet(gex.id,si,{reps:e.target.value})}/>
+                    </div>
+                    <div style={{display:"flex",gap:4,paddingLeft:34}}>
+                      {[6,7,7.5,8,8.5,9,10].map(r=><button key={r} style={rpB(sl.rpe===r,r)} onClick={()=>logSet(gex.id,si,{rpe:r})}>{r}</button>)}
+                    </div>
+                    {sl.weight && sl.reps && gex.track && <div style={{paddingLeft:34,marginTop:4,fontSize:9,color:C.textDim}}>e1RM: <span style={{color:C.blue,fontWeight:700}}>{e1RM(parseFloat(sl.weight),parseInt(sl.reps))} lbs</span></div>}
+                  </div>;
+                })}
+              </div>
+
+              <div style={{display:"flex",gap:6,marginTop:4,flexWrap:"wrap"}}>
+                {[60,90,120,180,240].map(t=><button key={t} style={{...bt("soft"),padding:"6px 10px",fontSize:9}} onClick={()=>{setTimer(t);setTimerOn(true);}}>{t>=60?`${t/60}m`:`${t}s`}</button>)}
+              </div>
+            </div>;
+          })}
+        </div>;
+      })}
+
+      {sessionStart && <div style={card({borderLeft:`3px solid ${C.accent}`})}>
+        <div style={{...lbl,color:C.accent}}>Session Duration</div>
+        <div style={{fontSize:20,fontWeight:700,letterSpacing:2}}>{dur} min</div>
+        {dur > 80 && <div style={{fontSize:10,color:C.yellow,marginTop:4}}>Past 80 min — tighten rest or cut an accessory set.</div>}
+      </div>}
+
+      <div style={card()}>
+        <div style={lbl}>Notes</div>
+        <textarea style={{...inp,width:"100%",minHeight:60,textAlign:"left",resize:"vertical",lineHeight:1.6,fontSize:11}} placeholder="Feel, pain, form notes..." value={gf().notes||""} onChange={e=>setFat("notes",e.target.value)}/>
+      </div>
+
+      <div style={{textAlign:"center",padding:"10px",marginTop:8,fontSize:9,color:C.green}}>✓ All sets auto-saved</div>
+    </div>;
+  };
+
+  // ══════ PREHAB ══════
+  const renderPrehab = () => <div style={{padding:16}}>
+    <button style={bk} onClick={()=>setView("home")}>← BACK</button>
+    <div style={{fontSize:15,fontWeight:700,letterSpacing:3,color:C.green,marginBottom:4}}>{PREHAB.name}</div>
+    <div style={{fontSize:10,color:C.textMuted,marginBottom:14}}>{PREHAB.note}</div>
+    {PREHAB.exercises.map(ex=><div key={ex.id} style={card({borderLeft:`3px solid ${C.green}`})}>
+      <div style={{fontSize:12,fontWeight:700,letterSpacing:1,marginBottom:2}}>{ex.name}</div>
+      <div style={{fontSize:10,color:C.textMuted,marginBottom:8}}>{ex.sets}×{ex.reps}</div>
+      {ex.cues.map((c,i)=><div key={i} style={{fontSize:11,color:C.textMuted,padding:"3px 0",lineHeight:1.7}}><span style={{color:C.green,marginRight:8}}>—</span>{c}</div>)}
+    </div>)}
+  </div>;
+
+  // ══════ CALENDAR ══════
+  const renderCalendar = () => <div style={{padding:16}}>
+    <div style={{fontSize:15,fontWeight:700,letterSpacing:3,marginBottom:14}}>WEEKLY SCHEDULE</div>
+    <div style={{display:"flex",gap:6,marginBottom:14}}>
+      {WEEKS.map((w,i)=><button key={i} onClick={()=>setCalWeek(i+1)} style={{flex:1,padding:"8px 4px",background:calWeek===i+1?w.color+"25":C.surface,color:calWeek===i+1?w.color:C.textDim,border:`1px solid ${calWeek===i+1?w.color:C.border}`,fontFamily:F,fontSize:9,cursor:"pointer",borderRadius:3,fontWeight:700}}>W{i+1}</button>)}
+    </div>
+    {WEEKS[calWeek-1].sched.map((s,i)=>{
+      const isL=s.t==="lift";const isC=s.t==="cond";
+      const ci=isC?CONDITIONING.find(c=>c.id===s.a):null;
+      const color=s.t==="off"?C.textDim:isL?C.accent:ci?.color||C.blue;
+      return <div key={i} style={card({borderLeft:`3px solid ${color}`,cursor:isL||isC?"pointer":undefined})} onClick={()=>{
+        if(isL){setDayIdx(DIM[s.a]);setWeek(calWeek);setView("train");}
+        if(isC){setCondIdx(CONDITIONING.findIndex(c=>c.id===s.a));setView("cond");}
+      }}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div>
+            <div style={{fontSize:11,fontWeight:700,letterSpacing:2,color}}>{s.d}</div>
+            <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>{s.t==="off"?"Rest / Recovery":isL?DN[s.a]:ci?.name}</div>
+          </div>
+          {(isL||isC)&&<span style={{fontSize:16,color:C.textDim}}>→</span>}
+        </div>
+      </div>;
+    })}
+    <div style={card({borderLeft:`3px solid ${C.purple}`,marginTop:14})}>
+      <div style={{fontSize:9,letterSpacing:2,color:C.purple,fontWeight:700,marginBottom:6}}>SCHEDULING LOGIC</div>
+      <div style={{fontSize:11,color:C.textMuted,lineHeight:1.8}}>48hrs between same-muscle days. Conditioning on non-lift days. Glycolytic drops W3-W4. Alactic replaces glycolytic W2-W3 (less recovery cost, more explosive benefit).</div>
+    </div>
+  </div>;
+
+  // ══════ CONDITIONING ══════
+  const renderCond = () => {
+    const c = CONDITIONING[condIdx]; if(!c) return null;
+    return <div style={{padding:16}}>
+      <button style={bk} onClick={()=>setView("calendar")}>← WEEK</button>
+      <div style={{fontSize:15,fontWeight:700,letterSpacing:3,color:c.color,marginBottom:4}}>{c.name}</div>
+      <div style={{fontSize:10,color:C.textMuted,marginBottom:4}}>{c.freq}</div>
+      <div style={card({borderLeft:`3px solid ${c.color}`})}>
+        <div style={{fontSize:13,color:C.text,fontWeight:700,marginBottom:8}}>{c.protocol}</div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.8}}>{c.detail}</div>
+      </div>
+      <div style={{...lbl,marginTop:14}}>Options</div>
+      {c.options.map((o,i)=><div key={i} style={card()}><div style={{fontSize:12,fontWeight:700,letterSpacing:1,marginBottom:2}}>{o.name}</div><div style={{fontSize:11,color:C.textMuted}}>{o.desc}</div></div>)}
+    </div>;
+  };
+
+  // ══════ ANALYTICS ══════
+  const SimpleChart = ({data, colors, width=300, height=180}) => {
+    if (!data || data.length === 0) return null;
+    const exercises = Object.keys(data[0]).filter(k=>k!=="week");
+    const allVals = data.flatMap(d=>exercises.map(e=>d[e]||0).filter(v=>v>0));
+    if (allVals.length === 0) return null;
+    const minV = Math.min(...allVals) * 0.9;
+    const maxV = Math.max(...allVals) * 1.05;
+    const range = maxV - minV || 1;
+    const pad = {t:10,r:10,b:30,l:45};
+    const cw = width - pad.l - pad.r;
+    const ch = height - pad.t - pad.b;
+    return React.createElement("svg",{width:"100%",viewBox:`0 0 ${width} ${height}`,style:{fontFamily:F}},
+      // Grid lines
+      [0,0.25,0.5,0.75,1].map((p,i)=>React.createElement("line",{key:`g${i}`,x1:pad.l,x2:width-pad.r,y1:pad.t+ch*(1-p),y2:pad.t+ch*(1-p),stroke:C.border,strokeDasharray:"3 3"})),
+      // Y labels
+      [0,0.5,1].map((p,i)=>React.createElement("text",{key:`y${i}`,x:pad.l-5,y:pad.t+ch*(1-p)+4,fill:C.textDim,fontSize:9,textAnchor:"end"},Math.round(minV+range*p))),
+      // X labels
+      data.map((d,i)=>React.createElement("text",{key:`x${i}`,x:pad.l+i*(cw/(data.length-1||1)),y:height-8,fill:C.textDim,fontSize:10,textAnchor:"middle"},d.week)),
+      // Lines
+      exercises.map((ex,ei)=>{
+        const pts = data.map((d,i)=>d[ex]?{x:pad.l+i*(cw/(data.length-1||1)),y:pad.t+ch*(1-(d[ex]-minV)/range)}:null).filter(Boolean);
+        if(pts.length<2)return null;
+        const path=pts.map((p,i)=>`${i===0?"M":"L"}${p.x},${p.y}`).join(" ");
+        return React.createElement("g",{key:ex},
+          React.createElement("path",{d:path,fill:"none",stroke:colors[ei%colors.length],strokeWidth:2}),
+          pts.map((p,i)=>React.createElement("circle",{key:i,cx:p.x,cy:p.y,r:4,fill:colors[ei%colors.length]}))
+        );
+      }),
+      // Legend
+      exercises.map((ex,i)=>React.createElement("text",{key:`l${i}`,x:pad.l+i*80,y:height-18,fill:colors[i%colors.length],fontSize:8},ex.slice(0,12)))
+    );
+  };
+
+  const renderAnalytics = () => {
+    const has = Object.keys(e1rmData).length > 0;
+    const wks = ["W1","W2","W3","W4"];
+    const cd = wks.map(w=>{const r={week:w};Object.entries(e1rmData).forEach(([ex,ws])=>{if(ws[w])r[ex]=ws[w];});return r;});
+    const cols = [C.accent,C.blue,C.green,C.yellow,C.purple,C.red,"#6ab0de","#de6a9b"];
+    return <div style={{padding:16}}>
+      <div style={{fontSize:15,fontWeight:700,letterSpacing:3,marginBottom:16}}>ANALYTICS</div>
+      {!has?<div style={card({textAlign:"center",color:C.textDim,padding:40})}>Log sessions to see data.</div>:
+      <>
+        <div style={card()}>
+          <div style={{...lbl,marginBottom:12}}>e1RM Trends</div>
+          <SimpleChart data={cd} colors={cols} />
+        </div>
+        <div style={card()}>
+          <div style={{...lbl,marginBottom:10}}>Best e1RMs</div>
+          {Object.entries(e1rmData).map(([ex,ws])=><div key={ex} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:`1px solid ${C.border}`}}>
+            <span style={{fontSize:11,color:C.textMuted}}>{ex}</span>
+            <span style={{fontSize:13,fontWeight:700}}>{Math.max(...Object.values(ws))} lbs</span>
+          </div>)}
+        </div>
+        <button style={{...bt("soft",C.red),width:"100%",marginTop:12}} onClick={()=>{if(confirm("Clear all?")){setLogs({});setFatigue({});}}} >RESET ALL</button>
+      </>}
+    </div>;
+  };
+
+  // ══════ TESTING ══════
+  const renderTesting = () => {
+    const tests = TESTING.tests;
+    return <div style={{padding:16}}>
+      <div style={{fontSize:15,fontWeight:700,letterSpacing:3,marginBottom:4}}>PERFORMANCE TESTING</div>
+      <div style={{fontSize:10,color:C.textMuted,marginBottom:14,lineHeight:1.7}}>{TESTING.note}</div>
+
+      {tests.map((t,i) => {
+        const key = `test-${t.name}`;
+        const prev = testLog[key] || {};
+        return <div key={i} style={card()}>
+          <div style={{fontSize:12,fontWeight:700,letterSpacing:1,marginBottom:2}}>{t.name}</div>
+          <div style={{fontSize:10,color:C.textMuted,lineHeight:1.6,marginBottom:8}}>{t.why}</div>
+          <div style={{display:"flex",gap:8,alignItems:"center"}}>
+            <span style={{fontSize:10,color:C.textDim}}>Result ({t.metric}):</span>
+            <input style={{...inp,maxWidth:80,padding:"6px"}} type="number" inputMode="decimal"
+              value={prev.value||""} onChange={e=>setTestLog(p=>({...p,[key]:{...p[key],value:e.target.value,week,ts:Date.now()}}))} />
+            {prev.value && <span style={{fontSize:10,color:C.green}}>W{prev.week}</span>}
+          </div>
+          {/* Show history if multiple entries */}
+          {Object.entries(testLog).filter(([k])=>k===key).map(([k,v])=>
+            v.value ? <div key={k} style={{fontSize:9,color:C.textDim,marginTop:4}}>Last: {v.value} {t.metric} (Week {v.week})</div> : null
+          )}
+        </div>;
+      })}
+
+      <div style={card({borderLeft:`3px solid ${C.purple}`,marginTop:14})}>
+        <div style={{fontSize:9,letterSpacing:2,color:C.purple,fontWeight:700,marginBottom:6}}>WHAT TO LOOK FOR</div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.8}}>
+          If squat/bench go up but vertical jump and med ball throw don't, you're getting stronger but not more explosive — the speed work needs more emphasis or intent. If jumps improve but strength stalls, you're expressing existing strength better but need more max-strength stimulus. Both should trend up together for a power athlete.
+        </div>
+      </div>
+    </div>;
+  };
+
+  // ══════ RENDER ══════
+  return <div style={{fontFamily:F,background:C.bg,color:C.text,minHeight:"100vh",maxWidth:500,margin:"0 auto",position:"relative",fontSize:13,lineHeight:1.5,paddingBottom:70}}>
+    <div style={{padding:"20px 16px 14px",borderBottom:`1px solid ${C.border}`}}>
+      <div style={{fontSize:14,letterSpacing:8,color:C.accent,fontWeight:700}}>FORGE</div>
+      <div style={{fontSize:9,letterSpacing:3,color:C.textDim,marginTop:2}}>POWER-ATHLETE TRAINING SYSTEM</div>
+    </div>
+
+    {view==="home"&&renderHome()}
+    {view==="train"&&renderTrain()}
+    {view==="prehab"&&renderPrehab()}
+    {view==="calendar"&&renderCalendar()}
+    {view==="cond"&&renderCond()}
+    {view==="analytics"&&renderAnalytics()}
+    {view==="testing"&&renderTesting()}
+
+    {timer!==null&&timer>0&&<div style={{position:"fixed",bottom:48,left:0,right:0,maxWidth:500,margin:"0 auto",background:C.surface,borderTop:`1px solid ${C.border}`,padding:"12px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",zIndex:150}}>
+      <div><div style={{fontSize:9,color:C.textDim,letterSpacing:2}}>REST</div><div style={{fontSize:22,fontWeight:700,color:timer<=10?C.red:C.text,fontFamily:F,letterSpacing:2}}>{fmt(timer)}</div></div>
+      <div style={{display:"flex",gap:8}}>
+        <button style={bt("soft")} onClick={()=>setTimerOn(!timerOn)}>{timerOn?"PAUSE":"GO"}</button>
+        <button style={bt("soft")} onClick={()=>setTimer(p=>p+30)}>+30s</button>
+        <button style={{...bt("soft",C.red)}} onClick={()=>{setTimer(null);setTimerOn(false);}}>✕</button>
+      </div>
+    </div>}
+
+    <div style={{display:"flex",position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderTop:`1px solid ${C.border}`,zIndex:200,maxWidth:500,margin:"0 auto"}}>
+      {[{id:"home",l:"PROGRAM",i:"◆"},{id:"train",l:"TRAIN",i:"▲"},{id:"analytics",l:"DATA",i:"◉"},{id:"testing",l:"TEST",i:"⊕"},{id:"calendar",l:"WEEK",i:"▣"}].map(n=>
+        <button key={n.id} style={{flex:1,padding:"11px 4px 9px",background:"transparent",color:(view===n.id||(view==="prehab"&&n.id==="home")||(view==="cond"&&n.id==="calendar"))?C.accent:C.textDim,border:"none",fontSize:9,letterSpacing:2,fontFamily:F,cursor:"pointer",fontWeight:view===n.id?700:400,textTransform:"uppercase",borderTop:view===n.id?`2px solid ${C.accent}`:"2px solid transparent"}} onClick={()=>setView(n.id)}>
+          <div style={{fontSize:14,marginBottom:2}}>{n.i}</div>{n.l}
+        </button>)}
+    </div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  React.createElement(React.StrictMode, null, React.createElement(Forge))
+);
+</script>
+</body>
+</html>
