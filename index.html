@@ -722,6 +722,161 @@ const DAYS = [
     ]},
 ];
 
+// ── ADD EXERCISE LIBRARY ──
+const ADD_LIB = {
+  upper: [
+    { cat: "PRESSING", color: C.red, exercises: [
+      { name:"Barbell Bench Press",sets:4,reps:"6-8",tr:7,rpeT:8,rest:150 },
+      { name:"Incline DB Press",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"DB Flat Press",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Incline Barbell Press",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Floor Press",sets:4,reps:"6-8",tr:7,rpeT:8,rest:150 },
+      { name:"Close-Grip Bench",sets:3,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Landmine Press",sets:3,reps:"8-10",tr:9,rpeT:7.5,rest:90 },
+      { name:"Machine Chest Press",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Cable Fly (Low-to-High)",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"DB Fly",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Push-Ups (Weighted)",sets:3,reps:"10-15",tr:12,rpeT:7,rest:60 },
+      { name:"Dips (Weighted)",sets:3,reps:"6-8",tr:7,rpeT:7.5,rest:120 },
+    ]},
+    { cat: "PULLING", color: C.blue, exercises: [
+      { name:"Barbell Row",sets:4,reps:"6-8",tr:7,rpeT:8,rest:150 },
+      { name:"Weighted Pull-Ups",sets:4,reps:"4-6",tr:5,rpeT:8,rest:180 },
+      { name:"Weighted Chin-Ups",sets:4,reps:"4-6",tr:5,rpeT:8,rest:180 },
+      { name:"Cable Seated Row",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Chest-Supported DB Row",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"T-Bar Row",sets:4,reps:"8-10",tr:9,rpeT:8,rest:120 },
+      { name:"Lat Pulldown (Wide)",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Lat Pulldown (Neutral)",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Straight-Arm Pulldown",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Seal Row",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Meadows Row",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Inverted Row",sets:3,reps:"10-15",tr:12,rpeT:7,rest:60 },
+    ]},
+    { cat: "SHOULDERS", color: C.accent, exercises: [
+      { name:"DB Overhead Press",sets:4,reps:"6-8",tr:7,rpeT:8,rest:150 },
+      { name:"Barbell Strict Press",sets:4,reps:"5-7",tr:6,rpeT:8,rest:180 },
+      { name:"Arnold Press",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:120 },
+      { name:"Push Press",sets:4,reps:"3-5",tr:4,rpeT:8,rest:180 },
+      { name:"DB Lateral Raise",sets:4,reps:"12-15",tr:13,rpeT:7.5,rest:60 },
+      { name:"Cable Lateral Raise",sets:4,reps:"12-15",tr:13,rpeT:7.5,rest:60 },
+      { name:"Reverse Cable Fly",sets:3,reps:"15",tr:15,rpeT:6.5,rest:60 },
+      { name:"Face Pulls",sets:3,reps:"15-20",tr:17,rpeT:6.5,rest:60 },
+      { name:"Lu Raises",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Rear Delt Machine Fly",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+    ]},
+    { cat: "ARMS", color: C.purple, exercises: [
+      { name:"Barbell Curl",sets:3,reps:"8-10",tr:9,rpeT:7.5,rest:60 },
+      { name:"Hammer Curls",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Incline DB Curl",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Preacher Curl",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Spider Curl",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Cable Curl",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Tricep Pushdown (Rope)",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Skull Crushers",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:60 },
+      { name:"Overhead Tricep Extension",sets:3,reps:"10-12",tr:11,rpeT:7,rest:60 },
+      { name:"Close-Grip Push-Ups",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+    ]},
+  ],
+  lower: [
+    { cat: "SQUAT PATTERN", color: C.red, exercises: [
+      { name:"Back Squat",sets:4,reps:"6-8",tr:7,rpeT:8,rest:180 },
+      { name:"Front Squat",sets:4,reps:"6-8",tr:7,rpeT:7.5,rest:180 },
+      { name:"Goblet Squat",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:120 },
+      { name:"Hack Squat",sets:4,reps:"8-12",tr:10,rpeT:8,rest:120 },
+      { name:"Leg Press",sets:4,reps:"10-12",tr:11,rpeT:8,rest:120 },
+      { name:"Belt Squat",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Safety Bar Squat",sets:4,reps:"6-8",tr:7,rpeT:8,rest:180 },
+      { name:"Leg Extension",sets:3,reps:"12-15",tr:13,rpeT:7.5,rest:60 },
+      { name:"Sissy Squat",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+    ]},
+    { cat: "HINGE / PULL", color: C.blue, exercises: [
+      { name:"Trap Bar Deadlift",sets:4,reps:"3-5",tr:4,rpeT:8.5,rest:240 },
+      { name:"Conventional Deadlift",sets:4,reps:"3-5",tr:4,rpeT:8.5,rest:240 },
+      { name:"Romanian Deadlift",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:150 },
+      { name:"Stiff-Leg Deadlift",sets:4,reps:"8-10",tr:9,rpeT:7.5,rest:150 },
+      { name:"Good Morning",sets:3,reps:"8-10",tr:9,rpeT:7.5,rest:120 },
+      { name:"Single-Leg RDL",sets:3,reps:"8 ea",tr:8,rpeT:7.5,rest:90 },
+      { name:"45° Back Extension",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Reverse Hyper",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Lying Leg Curl",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Seated Leg Curl",sets:4,reps:"10-12",tr:11,rpeT:7.5,rest:90 },
+      { name:"Nordic Hamstring Curl",sets:3,reps:"4-6",tr:5,rpeT:8,rest:120 },
+    ]},
+    { cat: "UNILATERAL", color: C.accent, exercises: [
+      { name:"Bulgarian Split Squat",sets:3,reps:"8 ea",tr:8,rpeT:7.5,rest:120 },
+      { name:"Reverse Lunge",sets:3,reps:"10 ea",tr:10,rpeT:7.5,rest:90 },
+      { name:"Walking Lunges",sets:3,reps:"10 ea",tr:10,rpeT:7.5,rest:120 },
+      { name:"Step-Ups",sets:3,reps:"8 ea",tr:8,rpeT:7.5,rest:90 },
+      { name:"Lateral Lunge",sets:3,reps:"8 ea",tr:8,rpeT:7,rest:90 },
+      { name:"Curtsy Lunge",sets:3,reps:"8 ea",tr:8,rpeT:7,rest:90 },
+      { name:"Pistol Squat (Assisted)",sets:3,reps:"6 ea",tr:6,rpeT:8,rest:120 },
+      { name:"Skater Squat",sets:3,reps:"6 ea",tr:6,rpeT:8,rest:90 },
+    ]},
+    { cat: "GLUTES", color: C.purple, exercises: [
+      { name:"Hip Thrust (Barbell)",sets:4,reps:"10-12",tr:11,rpeT:8,rest:120 },
+      { name:"Cable Pull-Through",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Glute Kickback (Cable)",sets:3,reps:"12-15",tr:13,rpeT:7,rest:60 },
+      { name:"Frog Pump",sets:3,reps:"20-25",tr:22,rpeT:7,rest:60 },
+      { name:"Single-Leg Glute Bridge",sets:3,reps:"12 ea",tr:12,rpeT:7,rest:60 },
+      { name:"Banded Hip Thrust",sets:3,reps:"15",tr:15,rpeT:7,rest:60 },
+    ]},
+    { cat: "CALVES", color: C.green, exercises: [
+      { name:"Standing Calf Raise",sets:4,reps:"10-15",tr:12,rpeT:8,rest:90 },
+      { name:"Seated Calf Raise",sets:4,reps:"12-15",tr:13,rpeT:8,rest:60 },
+      { name:"Single-Leg Calf Raise",sets:3,reps:"15 ea",tr:15,rpeT:8,rest:60 },
+      { name:"Leg Press Calf Raise",sets:3,reps:"15-20",tr:17,rpeT:8,rest:60 },
+      { name:"Tibialis Raise",sets:3,reps:"15",tr:15,rpeT:7,rest:60 },
+    ]},
+  ],
+  core: [
+    { cat: "ANTI-ROTATION", color: C.purple, exercises: [
+      { name:"Pallof Press",sets:3,reps:"10 ea",tr:10,rpeT:7,rest:60 },
+      { name:"Pallof Walk",sets:3,reps:"8 steps ea",tr:8,rpeT:7,rest:60 },
+      { name:"Band Anti-Rotation Hold",sets:3,reps:"20s ea",tr:1,rpeT:7,rest:60 },
+    ]},
+    { cat: "ANTI-EXTENSION", color: C.blue, exercises: [
+      { name:"Ab Wheel Rollout",sets:3,reps:"8-10",tr:9,rpeT:8,rest:60 },
+      { name:"Dead Bug",sets:3,reps:"8 ea",tr:8,rpeT:7,rest:60 },
+      { name:"Hanging Knee Raise",sets:3,reps:"10-12",tr:11,rpeT:7.5,rest:60 },
+      { name:"Hanging Leg Raise",sets:3,reps:"8-10",tr:9,rpeT:8,rest:60 },
+      { name:"Body Saw",sets:3,reps:"8-10",tr:9,rpeT:8,rest:60 },
+      { name:"Hard-Style Plank",sets:3,reps:"15s",tr:1,rpeT:8,rest:60 },
+      { name:"Dragon Flag",sets:3,reps:"5-8",tr:6,rpeT:8.5,rest:90 },
+    ]},
+    { cat: "ROTATION", color: C.accent, exercises: [
+      { name:"Cable Woodchop",sets:3,reps:"10 ea",tr:10,rpeT:7,rest:60 },
+      { name:"Landmine Rotation",sets:3,reps:"8 ea",tr:8,rpeT:7,rest:60 },
+      { name:"Med Ball Rotational Throw",sets:3,reps:"4 ea",tr:4,rpeT:7,rest:60 },
+      { name:"Russian Twist (Weighted)",sets:3,reps:"12 ea",tr:12,rpeT:7,rest:60 },
+    ]},
+  ],
+  carries: [
+    { cat: "LOADED CARRIES", color: C.green, exercises: [
+      { name:"Farmer's Walk",sets:3,reps:"40 yd",tr:1,rpeT:8,rest:90 },
+      { name:"Suitcase Carry",sets:3,reps:"30 yd ea",tr:1,rpeT:8,rest:90 },
+      { name:"Rack Walk (KB)",sets:3,reps:"40 yd",tr:1,rpeT:8,rest:90 },
+      { name:"Overhead Carry",sets:3,reps:"30 yd",tr:1,rpeT:7.5,rest:90 },
+      { name:"Zercher Carry",sets:3,reps:"30 yd",tr:1,rpeT:8,rest:90 },
+      { name:"Hex Bar Carry",sets:3,reps:"40 yd",tr:1,rpeT:8,rest:90 },
+      { name:"Yoke Walk",sets:3,reps:"30 yd",tr:1,rpeT:8.5,rest:120 },
+    ]},
+  ],
+  power: [
+    { cat: "EXPLOSIVE / PLYOMETRIC", color: C.accent, exercises: [
+      { name:"Box Jumps (Step Down)",sets:3,reps:"4",tr:4,rpeT:7,rest:120 },
+      { name:"Broad Jumps",sets:3,reps:"3",tr:3,rpeT:7,rest:90 },
+      { name:"Med Ball Chest Pass",sets:3,reps:"5",tr:5,rpeT:7,rest:90 },
+      { name:"Med Ball Slam",sets:3,reps:"5",tr:5,rpeT:7,rest:90 },
+      { name:"Med Ball Rotational Throw",sets:3,reps:"4 ea",tr:4,rpeT:7,rest:60 },
+      { name:"Plyo Push-Ups",sets:3,reps:"5",tr:5,rpeT:7,rest:90 },
+      { name:"KB Swings (Heavy)",sets:3,reps:"8",tr:8,rpeT:7,rest:60 },
+      { name:"Hurdle Hops",sets:3,reps:"5",tr:5,rpeT:7,rest:90 },
+      { name:"Trap Bar Jumps",sets:3,reps:"4",tr:4,rpeT:7,rest:120 },
+    ]},
+  ],
+};
+
 const PREHAB = {
   name:"KNEE / GLUTE MED PROTOCOL", note:"Before every Lower day + off-days.",
   exercises:[
@@ -1389,22 +1544,58 @@ function Forge() {
         <button style={{...bt("soft",C.blue),width:"100%",marginTop:4,padding:"12px"}} onClick={()=>setShowAddEx(true)}>+ ADD EXERCISE</button>
       ) : (
         <div style={card({borderLeft:`3px solid ${C.blue}`,marginTop:4})}>
-          <div style={{...lbl,color:C.blue,marginBottom:10}}>ADD EXERCISE</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 60px 60px",gap:6,marginBottom:8}}>
-            <input id="addExName" style={{...inp,textAlign:"left",fontSize:11}} placeholder="Exercise name" />
-            <input id="addExSets" style={{...inp,fontSize:11}} type="number" placeholder="Sets" defaultValue="3" />
-            <input id="addExReps" style={{...inp,fontSize:11}} placeholder="Reps" defaultValue="10" />
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <div style={{...lbl,color:C.blue,marginBottom:0}}>ADD EXERCISE</div>
+            <button style={{...bt("soft",C.red),padding:"4px 10px",fontSize:9}} onClick={()=>setShowAddEx(false)}>CLOSE</button>
           </div>
-          <div style={{display:"flex",gap:6}}>
-            <button style={{...bt("primary",C.blue),flex:1}} onClick={()=>{
+
+          {/* Category tabs based on day type */}
+          {(() => {
+            const isUpper = day.id.includes("upper");
+            const sections = [
+              ...(isUpper ? ADD_LIB.upper : ADD_LIB.lower),
+              ...ADD_LIB.core,
+              ...ADD_LIB.carries,
+              ...ADD_LIB.power,
+            ];
+            return sections.map((sec, si) => (
+              <div key={si} style={{marginBottom:10}}>
+                <div style={{fontSize:9,letterSpacing:2,color:sec.color,fontWeight:700,marginBottom:6,textTransform:"uppercase"}}>{sec.cat}</div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
+                  {sec.exercises.map((ex, ei) => (
+                    <button key={ei} onClick={()=>{
+                      addExercise(dayIdx, { name:ex.name, sets:ex.sets, reps:ex.reps, tr:ex.tr, rpeT:ex.rpeT, rest:ex.rest });
+                      setShowAddEx(false);
+                    }} style={{
+                      padding:"8px 12px", background:C.surface2, border:`1px solid ${C.border}`,
+                      borderRadius:3, color:C.textMuted, fontSize:10, fontFamily:FB||F,
+                      cursor:"pointer", textAlign:"left", lineHeight:1.4,
+                    }}>
+                      <span style={{color:C.text,fontWeight:600}}>{ex.name}</span>
+                      <span style={{color:C.textDim,marginLeft:6,fontSize:9}}>{ex.sets}×{ex.reps}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ));
+          })()}
+
+          {/* Custom exercise option */}
+          <div style={{marginTop:8,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+            <div style={{fontSize:9,letterSpacing:2,color:C.textDim,fontWeight:700,marginBottom:6}}>CUSTOM EXERCISE</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 50px 50px",gap:6,marginBottom:6}}>
+              <input id="addExName" style={{...inp,textAlign:"left",fontSize:11}} placeholder="Exercise name" />
+              <input id="addExSets" style={{...inp,fontSize:11}} type="number" placeholder="Sets" defaultValue="3" />
+              <input id="addExReps" style={{...inp,fontSize:11}} placeholder="Reps" defaultValue="10" />
+            </div>
+            <button style={{...bt("primary",C.blue),width:"100%"}} onClick={()=>{
               const name = document.getElementById("addExName").value;
               const sets = parseInt(document.getElementById("addExSets").value) || 3;
               const reps = document.getElementById("addExReps").value || "10";
               if (!name) return;
               addExercise(dayIdx, { name, sets, reps, tr: parseInt(reps)||10, rpeT: 7.5, rest: 90 });
               setShowAddEx(false);
-            }}>ADD</button>
-            <button style={bt("soft",C.red)} onClick={()=>setShowAddEx(false)}>CANCEL</button>
+            }}>ADD CUSTOM</button>
           </div>
         </div>
       )}
