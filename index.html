@@ -14,8 +14,6 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#06060b;overflow-x:hidden;-webkit-tap-highlight-color:transparent;font-family:'Source Sans 3',sans-serif}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
 #root>div>div:nth-child(2){animation:fadeIn 0.3s ease}
 </style>
 </head>
@@ -747,6 +745,10 @@ function Forge() {
   const [blockHistory, setBlockHistory] = useState([]);
   const [showCues, setShowCues] = useState(null);
   const [showSwap, setShowSwap] = useState(null);
+  const [customExercises, setCustomExercises] = useState({}); // {dayIdx: [{id,name,sets,reps,tr,rpeT,rest,cat}]}
+  const [removedExercises, setRemovedExercises] = useState({}); // {dayIdx: [exId, exId]}
+  const [finishedWorkouts, setFinishedWorkouts] = useState({}); // {"week-dayIdx": true}
+  const [showAddEx, setShowAddEx] = useState(false);
   const [timer, setTimer] = useState(null);
   const [timerOn, setTimerOn] = useState(false);
   const [sessionStart, setSessionStart] = useState(null);
@@ -775,6 +777,9 @@ function Forge() {
         if (d.testLog) setTestLog(d.testLog);
         if (d.block) setBlock(d.block);
         if (d.blockHistory) setBlockHistory(d.blockHistory);
+        if (d.customExercises) setCustomExercises(d.customExercises);
+        if (d.removedExercises) setRemovedExercises(d.removedExercises);
+        if (d.finishedWorkouts) setFinishedWorkouts(d.finishedWorkouts);
         setImportMsg({ type: "ok", text: `Auto-loaded ${Object.keys(d.logs||{}).length} sets` });
         setTimeout(() => setImportMsg(null), 3000);
       }
@@ -788,14 +793,15 @@ function Forge() {
     try {
       localStorage.setItem("forge-data", JSON.stringify({
         logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory,
+        customExercises, removedExercises, finishedWorkouts,
         savedAt: new Date().toISOString(), version: "forge-2.0"
       }));
     } catch (err) { console.error("Save failed:", err); }
-  }, [logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, loaded]);
+  }, [logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, customExercises, removedExercises, finishedWorkouts, loaded]);
 
   // ── MANUAL EXPORT (backup) ──
   const exportData = () => {
-    const data = JSON.stringify({ logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, exportedAt: new Date().toISOString(), version: "forge-2.0" }, null, 2);
+    const data = JSON.stringify({ logs, fatigue, swaps, week, rampWeight, squatMax, testLog, block, blockHistory, customExercises, removedExercises, finishedWorkouts, exportedAt: new Date().toISOString(), version: "forge-2.0" }, null, 2);
     try {
       const blob = new Blob([data], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -843,6 +849,54 @@ function Forge() {
     setWeek(1);
     setBlock(prev => prev + 1);
     setImportMsg({ type: "ok", text: `Block ${block} archived. Starting Block ${block + 1}.` });
+    setTimeout(() => setImportMsg(null), 4000);
+  };
+
+  // ── GET EFFECTIVE EXERCISES (base + custom - removed) ──
+  const getExercises = (di) => {
+    const base = DAYS[di].exercises.filter(ex => !(removedExercises[di] || []).includes(ex.id));
+    const custom = customExercises[di] || [];
+    return [...base, ...custom];
+  };
+
+  // ── ADD CUSTOM EXERCISE ──
+  const addExercise = (di, ex) => {
+    setCustomExercises(p => ({
+      ...p,
+      [di]: [...(p[di] || []), { ...ex, id: `custom-${Date.now()}`, cat: "accessory", muscles: [], track: false, volType: "hypertrophy" }]
+    }));
+  };
+
+  // ── REMOVE EXERCISE ──
+  const removeExercise = (di, exId) => {
+    if (exId.startsWith("custom-")) {
+      setCustomExercises(p => ({ ...p, [di]: (p[di] || []).filter(e => e.id !== exId) }));
+    } else {
+      setRemovedExercises(p => ({ ...p, [di]: [...(p[di] || []), exId] }));
+    }
+  };
+
+  // ── RESTORE REMOVED EXERCISE ──
+  const restoreExercise = (di, exId) => {
+    setRemovedExercises(p => ({ ...p, [di]: (p[di] || []).filter(id => id !== exId) }));
+  };
+
+  // ── FINISH WORKOUT ──
+  const finishWorkout = () => {
+    const key = `${week}-${dayIdx}`;
+    const exercises = getExercises(dayIdx);
+    const wk = WEEKS[week - 1];
+    let logged = 0, total = 0;
+    exercises.forEach(ex => {
+      const sc = Math.max(1, ex.sets + (wk.setMod || 0));
+      for (let s = 0; s < sc; s++) {
+        total++;
+        if (logs[lk(week, dayIdx, ex.id, s)]?.rpe) logged++;
+      }
+    });
+    setFinishedWorkouts(p => ({ ...p, [key]: { ts: Date.now(), duration: sessionDur(), logged, total, pct: Math.round(logged / total * 100) } }));
+    setSessionStart(null);
+    setImportMsg({ type: "ok", text: `Workout finished. ${logged}/${total} sets completed (${Math.round(logged / total * 100)}%).` });
     setTimeout(() => setImportMsg(null), 4000);
   };
 
@@ -936,16 +990,18 @@ function Forge() {
 
   const weeklyVol = useMemo(() => {
     const v = {};
-    DAYS.forEach(day => day.exercises.forEach(ex => {
+    DAYS.forEach((day, di) => getExercises(di).forEach(ex => {
       const s = ex.sets + (WEEKS[week-1]?.setMod||0);
       (ex.muscles||[]).forEach(m => { v[m] = (v[m]||0) + Math.max(s, 0); });
     }));
     return v;
-  }, [week]);
+  }, [week, customExercises, removedExercises]);
 
   const dayPct = (w, d) => {
+    const finished = finishedWorkouts[`${w}-${d}`];
+    if (finished) return finished.pct;
     let t=0, dn=0;
-    DAYS[d].exercises.forEach(ex => {
+    getExercises(d).forEach(ex => {
       const sc = Math.max(1, ex.sets + (WEEKS[w-1]?.setMod||0));
       for (let s = 0; s < sc; s++) { t++; if (logs[lk(w, d, ex.id, s)]?.rpe) dn++; }
     });
@@ -1210,7 +1266,7 @@ function Forge() {
       </div>
 
       {/* Exercises */}
-      {day.exercises.map(ex => {
+      {getExercises(dayIdx).map(ex => {
         if (rendered.has(ex.id)) return null;
         const ssInfo = ssMap[ex.id];
         const group = ssInfo ? day.exercises.filter(e => ssInfo.pair.includes(e.id)) : [ex];
@@ -1274,6 +1330,7 @@ function Forge() {
               <div style={{display:"flex",gap:8,marginBottom:8}}>
                 <button style={{...bk,marginBottom:0,fontSize:9}} onClick={()=>setShowCues(showCues===gex.id?null:gex.id)}>{showCues===gex.id?"▼ CUES":"▶ CUES"}</button>
                 {swapOpts && <button style={{...bk,marginBottom:0,fontSize:9,color:C.blue}} onClick={()=>setShowSwap(showSwap===gex.id?null:gex.id)}>↔ SWAP</button>}
+                <button style={{...bk,marginBottom:0,fontSize:9,color:C.red}} onClick={()=>{if(confirm(`Remove ${gex.name} from this workout?`)) removeExercise(dayIdx, gex.id)}}>✕ REMOVE</button>
               </div>
 
               {showCues===gex.id && <div style={{background:C.surface2,border:`1px solid ${C.border}`,padding:"10px 14px",marginBottom:10,borderRadius:3,borderLeft:`3px solid ${catC(gex.cat)}`}}>
@@ -1326,6 +1383,64 @@ function Forge() {
       </div>
 
       <div style={{textAlign:"center",padding:"10px",marginTop:8,fontSize:9,color:C.green}}>✓ All sets auto-saved</div>
+
+      {/* ── ADD EXERCISE ── */}
+      {!showAddEx ? (
+        <button style={{...bt("soft",C.blue),width:"100%",marginTop:4,padding:"12px"}} onClick={()=>setShowAddEx(true)}>+ ADD EXERCISE</button>
+      ) : (
+        <div style={card({borderLeft:`3px solid ${C.blue}`,marginTop:4})}>
+          <div style={{...lbl,color:C.blue,marginBottom:10}}>ADD EXERCISE</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 60px 60px",gap:6,marginBottom:8}}>
+            <input id="addExName" style={{...inp,textAlign:"left",fontSize:11}} placeholder="Exercise name" />
+            <input id="addExSets" style={{...inp,fontSize:11}} type="number" placeholder="Sets" defaultValue="3" />
+            <input id="addExReps" style={{...inp,fontSize:11}} placeholder="Reps" defaultValue="10" />
+          </div>
+          <div style={{display:"flex",gap:6}}>
+            <button style={{...bt("primary",C.blue),flex:1}} onClick={()=>{
+              const name = document.getElementById("addExName").value;
+              const sets = parseInt(document.getElementById("addExSets").value) || 3;
+              const reps = document.getElementById("addExReps").value || "10";
+              if (!name) return;
+              addExercise(dayIdx, { name, sets, reps, tr: parseInt(reps)||10, rpeT: 7.5, rest: 90 });
+              setShowAddEx(false);
+            }}>ADD</button>
+            <button style={bt("soft",C.red)} onClick={()=>setShowAddEx(false)}>CANCEL</button>
+          </div>
+        </div>
+      )}
+
+      {/* ── RESTORE REMOVED EXERCISES ── */}
+      {(removedExercises[dayIdx] || []).length > 0 && (
+        <div style={card({marginTop:8,borderLeft:`3px solid ${C.textDim}`})}>
+          <div style={{...lbl,color:C.textDim,marginBottom:8}}>REMOVED EXERCISES</div>
+          {(removedExercises[dayIdx] || []).map(exId => {
+            const ex = DAYS[dayIdx].exercises.find(e => e.id === exId);
+            if (!ex) return null;
+            return <div key={exId} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",borderBottom:`1px solid ${C.border}`}}>
+              <span style={{fontSize:11,color:C.textDim}}>{ex.name}</span>
+              <button style={{...bt("soft",C.green),padding:"4px 10px",fontSize:9}} onClick={()=>restoreExercise(dayIdx, exId)}>RESTORE</button>
+            </div>;
+          })}
+        </div>
+      )}
+
+      {/* ── FINISH WORKOUT ── */}
+      {sessionStart && (
+        <button style={{...bt("primary",C.accent),width:"100%",padding:"16px",marginTop:12,fontSize:12,letterSpacing:2}} onClick={finishWorkout}>
+          FINISH WORKOUT
+        </button>
+      )}
+
+      {/* Show if already finished */}
+      {finishedWorkouts[`${week}-${dayIdx}`] && !sessionStart && (
+        <div style={card({borderLeft:`3px solid ${C.green}`,marginTop:8,textAlign:"center"})}>
+          <div style={{fontSize:11,color:C.green,fontWeight:700}}>✓ COMPLETED</div>
+          <div style={{fontSize:10,color:C.textMuted,marginTop:4}}>
+            {finishedWorkouts[`${week}-${dayIdx}`].logged}/{finishedWorkouts[`${week}-${dayIdx}`].total} sets
+            {finishedWorkouts[`${week}-${dayIdx}`].duration ? ` · ${finishedWorkouts[`${week}-${dayIdx}`].duration} min` : ""}
+          </div>
+        </div>
+      )}
     </div>;
   };
 
